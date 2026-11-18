@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         eDays Analyzer Pro
 // @namespace    http://tampermonkey.net/
-// @version      30.6
+// @version      30.7
 // @description  Compact, live eDays timesheet dashboard: Today work/finish/break tracking, office attendance targets, buffer & outlook, rota progress, and Office Planner. Includes native toolbar integration, minimized view, and dark mode.
 // @match        https://*.e-days.com/*
 // @updateURL    https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
@@ -10,6 +10,7 @@
 // @run-at       document-start
 // ==/UserScript==
 
+// Changelog v30.7: Keep the native Minimize/Expand control visible only while the actual Analyzer header is in view; hide it during scrolling using the existing real-position navigation state. Restyle To today/To home as a blue white-text primary action using the native Submit month proportions and locate it immediately after Save month as the final Timesheet toolbar action. Preserve scrolling, native action handlers, and existing analytics/theme behavior.
 // Changelog v30.6: Reordered Vue 3 actions: Submit month immediately before Audit log, Settings immediately after the page's Dark/Light mode control, and To today/To home immediately after Minimize/Expand. Days Left now rounds UP to a whole 8h-equivalent day. Increased Office Planner off/weekend contrast, with orange vacation and light-red public-holiday markers. Vue 3 tagged days now tint header/footer using the tag's own color (with explicit holiday/vacation fallbacks) while retaining weekend tints for untagged weekends and not recoloring timesheet inputs.
 // Changelog v30.5: For flexible-working users only, consolidate Activity Breakdown and Time vs Rota into one full-width compact horizontal strip styled like Today, with a shared outer surface, no separate card boxes, inline activity items and side-by-side rota ring/statistics. Responsive small-screen stacking preserves all values and regular-working layouts remain unchanged.
 // Changelog v30.4: Hide office-target-dependent metrics and Office Planner for automatically detected flexible rotas, including expanded, compact, and Buffer & Outlook views. Display Activity Breakdown and Time vs Rota as two equal inline cards, responsive down to a single mobile column. Normal weekday rota UI and all calculations remain unchanged.
@@ -1399,6 +1400,30 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
         .ep-timesheet-action .v3-button-container{white-space:nowrap;cursor:pointer;}
         .ep-timesheet-action .v3-button-container .v3-icon{width:20px;height:20px;vertical-align:middle;flex-shrink:0;}
         .ep-timesheet-action .label{white-space:nowrap;}
+        /* v30.7: same filled native primary treatment as Submit month,
+           but with the blue Book time off accent and clear white content. */
+        #ep-v3-submit-nav.v3-button-container{
+            background:#1776cf!important;
+            background-color:#1776cf!important;
+            border-color:#1264aa!important;
+            color:#ffffff!important;
+            font-weight:700!important;
+        }
+        #ep-v3-submit-nav.v3-button-container .label,
+        #ep-v3-submit-nav.v3-button-container .v3-icon{
+            color:#ffffff!important;
+            fill:#ffffff!important;
+        }
+        #ep-v3-submit-nav.v3-button-container:hover{
+            background:#1261a9!important;
+            background-color:#1261a9!important;
+            border-color:#0f528d!important;
+            color:#ffffff!important;
+        }
+        #ep-v3-submit-nav.v3-button-container:focus-visible{
+            outline:2px solid #60a5fa!important;
+            outline-offset:2px;
+        }
         #main_content_wrapper .edays-vue3 [class*="_title-container_"] .ep-enhanced-text{display:inline-block;vertical-align:baseline;}
         @media(max-width:850px){.ep-timesheet-action .v3-button-container{font-size:12px;}}
         @media(max-width:850px){#ep13 .ep-hdr:has(.ep-v3-actions) .ep-hdr-right{width:100%;margin-left:0;justify-content:space-between;}#ep13 .ep-v3-actions{justify-content:flex-start;}#ep13 .ep-v3-action{min-height:32px;padding:6px 9px;font-size:12px;}#ep13 .ep-hdr-date{margin-left:auto;}}
@@ -3649,6 +3674,16 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
     };
 
     const updateTimesheetNavButton = () => {
+        // The sticky header can remain on screen after the Analyzer scrolls
+        // away. Hide Minimize/Expand there; keep the navigation action usable.
+        // Reuse the v3 geometry-based state rather than estimating scrollY.
+        const minimizeShell = document.getElementById('ep-v3-header-minimize-shell');
+        if (minimizeShell) {
+            const hideMinimize = getTimesheetNavState() !== 'today';
+            const wantedDisplay = hideMinimize ? 'none' : '';
+            if (minimizeShell.style.display !== wantedDisplay)
+                minimizeShell.style.display = wantedDisplay;
+        }
         const target = getTodayRow() ? getTimesheetNavState() : 'today';
         const v3Button = document.getElementById('ep-v3-submit-nav');
         if (v3Button) {
@@ -3776,6 +3811,18 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             submitShell.nextElementSibling !== auditShell) {
             auditShell.insertAdjacentElement('beforebegin', submitShell);
         }
+        // Ensure Save month is the final original native action, then append
+        // To today/To home immediately to its right. Never recreate or click
+        // the Vue-owned Save button; only reposition its existing wrapper.
+        const saveShell = shellOf(saveMonth);
+        if (saveShell && saveShell.parentElement === header.actions) {
+            const nativeShells = nativeButtons.map(shellOf)
+                .filter((shell, index, all) => shell && all.indexOf(shell) === index
+                    && shell.parentElement === header.actions);
+            const lastNativeShell = nativeShells[nativeShells.length - 1];
+            if (lastNativeShell && lastNativeShell !== saveShell)
+                lastNativeShell.insertAdjacentElement('afterend', saveShell);
+        }
         const referenceButton = saveMonth || submit || nativeButtons[nativeButtons.length - 1];
         const placementButton = auditLog || submit || saveMonth || nativeButtons[nativeButtons.length - 1];
         if (!placementButton) return;
@@ -3789,7 +3836,10 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             if (!shell) {
                 // Cloning eDays' Save month keeps the native data-v-*
                 // scope attributes, dimensions, spacing and font styling.
-                shell = referenceShell?.cloneNode(true) || document.createElement('div');
+                // Copy Submit month for the blue primary navigation control;
+                // other custom controls retain Save month's secondary style.
+                shell = (id === 'ep-v3-submit-nav' ? submitShell : referenceShell)
+                    ?.cloneNode(true) || document.createElement('div');
                 shell.id = id + '-shell';
                 shell.className = 'v3-button ECL3 ep-timesheet-action';
                 if (!shell.querySelector('.v3-button-margin-box')) {
@@ -3799,7 +3849,9 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                 if (button) {
                     button.id = id;
                     button.type = 'button';
-                    button.className = 'v3-button-container secondary icon-left';
+                    button.className = id === 'ep-v3-submit-nav'
+                        ? 'v3-button-container primary icon-left'
+                        : 'v3-button-container secondary icon-left';
                     button.removeAttribute('disabled');
                     button.removeAttribute('aria-disabled');
                     button.setAttribute('target', '');
@@ -3822,7 +3874,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             anchor = shell;
             return button;
         };
-        // Navigation follows Minimize/Expand, rather than Submit month.
+        // Minimize/Expand stays in the toolbar while viewing the Analyzer.
         action('ep-v3-header-minimize', miniMode ? 'Expand' : 'Minimize',
             miniMode ? 'Expand Analyzer' : 'Minimize Analyzer',
             miniMode ? 'chevron_down' : 'chevron_up', () => {
@@ -3830,6 +3882,9 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             localStorage.setItem(LS.MINI_MODE,String(miniMode));
             renderUI();ensureV3Toolbar();
         });
+        // The blue navigation action belongs immediately after Save month,
+        // at the far right of the Timesheet action row.
+        if (saveShell?.isConnected) anchor = saveShell;
         const target=getTodayRow()?getTimesheetNavState():'today';
         action('ep-v3-submit-nav', getTimesheetNavLabel(target).replace(/^[↑↓]\s*/, ''),
             target === 'today' ? 'Jump to today' : 'Back to Analyzer',
