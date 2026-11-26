@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         eDays Analyzer Pro
 // @namespace    http://tampermonkey.net/
-// @version      30.7
+// @version      30.8
 // @description  Compact, live eDays timesheet dashboard: Today work/finish/break tracking, office attendance targets, buffer & outlook, rota progress, and Office Planner. Includes native toolbar integration, minimized view, and dark mode.
 // @match        https://*.e-days.com/*
 // @updateURL    https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
@@ -10,6 +10,7 @@
 // @run-at       document-start
 // ==/UserScript==
 
+// Changelog v30.8: Preserve the Include buffer toggle element through each Analyzer redraw so its on/off animation does not reset or flicker in Edge/Chromium. Keep event handlers bound only once, show the pressed state accessibly, and avoid reinitializing Dark Reader every 30 seconds. Ensure To today/To home retains its blue primary styling independently of Dark Reader CSS and recover Vue native scope attributes when possible; no buffer or rota arithmetic changed.
 // Changelog v30.7: Keep the native Minimize/Expand control visible only while the actual Analyzer header is in view; hide it during scrolling using the existing real-position navigation state. Restyle To today/To home as a blue white-text primary action using the native Submit month proportions and locate it immediately after Save month as the final Timesheet toolbar action. Preserve scrolling, native action handlers, and existing analytics/theme behavior.
 // Changelog v30.6: Reordered Vue 3 actions: Submit month immediately before Audit log, Settings immediately after the page's Dark/Light mode control, and To today/To home immediately after Minimize/Expand. Days Left now rounds UP to a whole 8h-equivalent day. Increased Office Planner off/weekend contrast, with orange vacation and light-red public-holiday markers. Vue 3 tagged days now tint header/footer using the tag's own color (with explicit holiday/vacation fallbacks) while retaining weekend tints for untagged weekends and not recoloring timesheet inputs.
 // Changelog v30.5: For flexible-working users only, consolidate Activity Breakdown and Time vs Rota into one full-width compact horizontal strip styled like Today, with a shared outer surface, no separate card boxes, inline activity items and side-by-side rota ring/statistics. Responsive small-screen stacking preserves all values and regular-working layouts remain unchanged.
@@ -2423,6 +2424,8 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                                 <span
                                     class="ep-btn ep-btn-pill ep-buffer-toggle ${todayBufOn ? 'is-on' : 'is-off'}"
                                     data-action="buf-toggle"
+                                    role="button" tabindex="0" aria-pressed="${todayBufOn}"
+                                    aria-label="Include buffer in today's target"
                                 >
                                     <span class="ep-toggle-track">
                                         <span
@@ -2563,9 +2566,77 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
     /* ═══════════════════════════════════════════════════════════════
        INTERACTIONS
     ═══════════════════════════════════════════════════════════════ */
+
+    // Preserve the live Today controls instead of tearing down the switch
+    // on every tick or before its 200ms transition has finished.
+    const setBufferToggleVisualState = (toggle, enabled) => {
+        if (!toggle) return;
+        toggle.classList.toggle('is-on', enabled);
+        toggle.classList.toggle('is-off', !enabled);
+        toggle.setAttribute('aria-pressed', String(enabled));
+        const thumb = toggle.querySelector('.ep-toggle-thumb');
+        const left = enabled ? '14px' : '2px';
+        if (thumb && thumb.style.left !== left) thumb.style.left = left;
+    };
+
+    const commitAnalyzerMarkup = (container, markup) => {
+        const previousToday = [...container.children]
+            .find(el => el.classList.contains('ep-today-strip'));
+        if (!previousToday) {
+            container.innerHTML = markup;
+            return;
+        }
+        const draft = document.createElement('template');
+        draft.innerHTML = markup;
+        const upcomingToday = [...draft.content.childNodes]
+            .find(node => node.nodeType === 1 && node.classList.contains('ep-today-strip'));
+        if (!upcomingToday) {
+            container.replaceChildren(draft.content);
+            return;
+        }
+        const previousActions = previousToday.querySelector('.ep-today-actions');
+        const upcomingActions = upcomingToday.querySelector('.ep-today-actions');
+        if (!previousActions || !upcomingActions) {
+            container.replaceChildren(draft.content);
+            return;
+        }
+        // Keep Today attached. Refresh only changing figures and labels.
+        for (const selector of ['.ep-today-label', '.ep-today-centre']) {
+            const previous = previousToday.querySelector(selector);
+            const upcoming = upcomingToday.querySelector(selector);
+            if (previous && upcoming && previous.outerHTML !== upcoming.outerHTML)
+                previous.replaceWith(upcoming);
+        }
+        const liveToggle = previousActions.querySelector('.ep-buffer-toggle');
+        const draftToggle = upcomingActions.querySelector('.ep-buffer-toggle');
+        if (liveToggle && draftToggle) {
+            setBufferToggleVisualState(liveToggle, draftToggle.classList.contains('is-on'));
+        } else if (!!liveToggle !== !!draftToggle) {
+            previousActions.replaceWith(upcomingActions);
+        }
+        // Other dashboard sections can update without detaching Today's toggle.
+        const newNodes = [...draft.content.childNodes];
+        for (const node of [...container.childNodes]) {
+            if (node !== previousToday) node.remove();
+        }
+        let afterToday = false;
+        for (const node of newNodes) {
+            if (node === upcomingToday) {
+                afterToday = true;
+            } else if (afterToday) {
+                container.appendChild(node);
+            } else {
+                container.insertBefore(node, previousToday);
+            }
+        }
+    };
+    const boundAnalyzerActions = new WeakSet();
+
     const bindInteractions = container => {
         container.querySelectorAll('[data-action]').forEach(el => {
-            if (el.matches('.ep-mini-buffer')) {
+            if (boundAnalyzerActions.has(el)) return;
+            boundAnalyzerActions.add(el);
+            if (el.matches('.ep-mini-buffer, .ep-buffer-toggle')) {
                 el.addEventListener('keydown', e => {
                     if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
@@ -2609,7 +2680,10 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                     renderUI();
                 }
                 if (action === 'buf-toggle') {
-                    localStorage.setItem(LS.TODAY_BUF, String(localStorage.getItem(LS.TODAY_BUF) !== 'true'));
+                    const enabled = localStorage.getItem(LS.TODAY_BUF) !== 'true';
+                    localStorage.setItem(LS.TODAY_BUF, String(enabled));
+                    if (el.classList.contains('ep-buffer-toggle'))
+                        setBufferToggleVisualState(el, enabled);
                     renderUI();
                 }
                 if (action === 'planner-toggle') {
@@ -3000,7 +3074,9 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
 
     // Vue 3 Analyzer controls are mounted only in the native Timesheet toolbar.
     const renderUI = () => {
-        const T = applySiteTheme();
+        // Theme activation runs at boot and on mode changes. Repeating
+        // DarkReader.enable/disable each tick rebuilt the active stylesheet.
+        const T = document.getElementById(STYLE_ID) ? getTheme() : applySiteTheme();
         // Run on every fresh/month-switched Vue render. Class changes are
         // guarded, avoiding a mutation-observer feedback loop.
         markV3WeekendCards();
@@ -3053,7 +3129,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             const ds = getDayStats(summary);
             const detailedDays = getDetailedDayData();
             const nextTheme = T.isDark ? 'light' : 'dark';
-            container.innerHTML = buildTodayStrip({T,ds}) + `
+            let emptyMarkup = buildTodayStrip({T,ds}) + `
                 <div class="ep-empty">
                     <div class="ep-empty-icon">
                         ${icon(
@@ -3072,11 +3148,12 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                     </div>
                 </div>
             `;
-            if (!ds.flexibleRota) container.innerHTML += buildOfficePlannerPanel({
+            if (!ds.flexibleRota) emptyMarkup += buildOfficePlannerPanel({
                 T,
                 ds,
                 days: detailedDays
             });
+            commitAnalyzerMarkup(container, emptyMarkup);
             bindInteractions(container);
             return;
         }
@@ -3432,7 +3509,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             ds,
             days
         });
-        container.innerHTML = estimateBanner + html;
+        commitAnalyzerMarkup(container, estimateBanner + html);
         if (officeTargetReached) {
             const placeholder = container.querySelector('.ep-office-celebration .ep-office-gif-shell');
             if (existingOfficeGif && placeholder) {
@@ -3782,8 +3859,39 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
         if (themeHost.nextElementSibling !== host)
             themeHost.insertAdjacentElement('afterend', host);
     };
+
+    const NAV_PRIMARY_STYLE_ID = 'ep-v3-nav-primary-styles';
+    const ensureV3NavPrimaryStyles = () => {
+        if (document.getElementById(NAV_PRIMARY_STYLE_ID)) return;
+        const style = document.createElement('style');
+        style.id = NAV_PRIMARY_STYLE_ID;
+        // The native button can mount before Vue's scoped template is ready.
+        // This stylesheet must outlive DarkReader's removable style nodes.
+        style.textContent = `
+            #ep-v3-submit-nav-shell #ep-v3-submit-nav.v3-button-container{
+                background:#1776cf!important;
+                background-color:#1776cf!important;
+                border:1px solid #1264aa!important;
+                color:#fff!important;
+                font-weight:700!important;
+            }
+            #ep-v3-submit-nav-shell #ep-v3-submit-nav.v3-button-container .label,
+            #ep-v3-submit-nav-shell #ep-v3-submit-nav.v3-button-container .v3-icon,
+            #ep-v3-submit-nav-shell #ep-v3-submit-nav.v3-button-container .v3-icon path{
+                color:#fff!important;
+                fill:#fff!important;
+            }
+            #ep-v3-submit-nav-shell #ep-v3-submit-nav.v3-button-container:hover{
+                background:#1261a9!important;
+                background-color:#1261a9!important;
+                border-color:#0f528d!important;
+            }
+        `;
+        document.head.appendChild(style);
+    };
     const ensureV3Toolbar = () => {
         if (!isV3Timesheet()) return;
+        ensureV3NavPrimaryStyles();
         document.getElementById('ep-v3-toolbar')?.remove();
         document.querySelectorAll('#ep-timesheet-nav,#ep-timesheet-settings,#ep-timesheet-minimize,#ep-v3-nav,#ep-v3-settings,#ep-v3-minimize')
             .forEach(button=>button.remove());
@@ -3863,6 +3971,23 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                 }
             }
             const button = shell.querySelector('button');
+            // Native scoped attributes may be missing on a fallback shell
+            // created before Save/Submit month hydrated.
+            const native = id === 'ep-v3-submit-nav'
+                ? (submitShell || referenceShell) : referenceShell;
+            const inheritScope = (to, from) => {
+                if (!to || !from) return;
+                for (const attr of from.attributes) {
+                    if (attr.name.startsWith('data-v-') && !to.hasAttribute(attr.name))
+                        to.setAttribute(attr.name, attr.value);
+                }
+            };
+            inheritScope(shell, native);
+            inheritScope(shell.querySelector('.v3-button-margin-box'),
+                native?.querySelector('.v3-button-margin-box'));
+            inheritScope(button, native?.querySelector('button'));
+            inheritScope(button?.querySelector('svg'), native?.querySelector('svg'));
+            inheritScope(button?.querySelector('.label'), native?.querySelector('.label'));
             const text = button?.querySelector('.label');
             if (text && text.textContent !== label) text.textContent = label;
             if (button && button.title !== title) button.title = title;
