@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         eDays Analyzer Pro
 // @namespace    http://tampermonkey.net/
-// @version      30.8
+// @version      30.9
 // @description  Compact, live eDays timesheet dashboard: Today work/finish/break tracking, office attendance targets, buffer & outlook, rota progress, and Office Planner. Includes native toolbar integration, minimized view, and dark mode.
 // @match        https://*.e-days.com/*
 // @updateURL    https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
@@ -10,6 +10,7 @@
 // @run-at       document-start
 // ==/UserScript==
 
+// Changelog v30.9: Today progress now distinguishes credited mandatory break time in yellow from logged work in blue. The bar uses an 8h-net-work-plus-required-break visual baseline, caps credited break time at the mandatory allowance, and retains existing finish/overtime/buffer calculations. The comet's trailing tip becomes warm yellow over the break segment, with moving gold particles and reduced-motion support; day-off and no-required-break bars keep their original appearance.
 // Changelog v30.8: Preserve the Include buffer toggle element through each Analyzer redraw so its on/off animation does not reset or flicker in Edge/Chromium. Keep event handlers bound only once, show the pressed state accessibly, and avoid reinitializing Dark Reader every 30 seconds. Ensure To today/To home retains its blue primary styling independently of Dark Reader CSS and recover Vue native scope attributes when possible; no buffer or rota arithmetic changed.
 // Changelog v30.7: Keep the native Minimize/Expand control visible only while the actual Analyzer header is in view; hide it during scrolling using the existing real-position navigation state. Restyle To today/To home as a blue white-text primary action using the native Submit month proportions and locate it immediately after Save month as the final Timesheet toolbar action. Preserve scrolling, native action handlers, and existing analytics/theme behavior.
 // Changelog v30.6: Reordered Vue 3 actions: Submit month immediately before Audit log, Settings immediately after the page's Dark/Light mode control, and To today/To home immediately after Minimize/Expand. Days Left now rounds UP to a whole 8h-equivalent day. Increased Office Planner off/weekend contrast, with orange vacation and light-red public-holiday markers. Vue 3 tagged days now tint header/footer using the tag's own color (with explicit holiday/vacation fallbacks) while retaining weekend tints for untagged weekends and not recoloring timesheet inputs.
@@ -1872,6 +1873,55 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             0%,100%{transform:translateY(-50%) scale(.96);opacity:.92;}
             50%{transform:translateY(-50%) scale(1.04);opacity:1;}
         }
+        /* v30.9: credited mandatory-break portion appears in yellow. The
+           blue working-time streak stays intact, while the yellow segment
+           owns the comet tip whenever any break has been credited. */
+        #ep13 .ep-today-fill.ep-has-break::after{display:none;}
+        #ep13 .ep-today-break-segment{
+            position:absolute;
+            top:0;
+            bottom:0;
+            right:0;
+            z-index:3;
+            overflow:hidden;
+            border-radius:0 999px 999px 0;
+            background:linear-gradient(90deg,#e9a00c 0%,#fbbf24 52%,#fde047 100%);
+            box-shadow:inset 0 1px 0 rgba(255,255,255,.34);
+            pointer-events:none;
+            transition:width .4s ease;
+        }
+        #ep13 .ep-today-break-segment::before{
+            content:'';
+            position:absolute;
+            inset:0;
+            border-radius:inherit;
+            pointer-events:none;
+            opacity:.93;
+            background:
+                linear-gradient(90deg,transparent,rgba(255,255,234,.9),transparent) -50% 35% / 34% 1px no-repeat,
+                linear-gradient(90deg,transparent,rgba(255,228,127,.95),transparent) -80% 70% / 46% 1px no-repeat;
+            animation:ep-today-comet-trails 2.4s linear infinite;
+        }
+        #ep13 .ep-today-break-segment::after{
+            content:'';
+            position:absolute;
+            pointer-events:none;
+            width:8px;
+            height:8px;
+            right:-1px;
+            top:50%;
+            transform:translateY(-50%);
+            border-radius:50%;
+            background:radial-gradient(circle at 40% 40%,
+                #fff 0%,#fffbda 22%,#fde68a 50%,#fbbf24 76%,
+                rgba(245,158,11,.4) 90%,transparent 100%);
+            box-shadow:0 0 0 1px rgba(255,255,255,.2),
+                0 0 4px rgba(253,224,71,.55),0 0 8px rgba(245,158,11,.24);
+            animation:ep-today-comet-glow 1.9s ease-in-out infinite;
+        }
+        #ep13 .ep-today-fill.ep-comet-complete .ep-today-break-segment::before,
+        #ep13 .ep-today-fill.ep-comet-complete .ep-today-break-segment::after{display:none;}
+
         /* Keep the original complete/empty and reduced-motion behavior. */
         #ep13 .ep-today-fill.ep-comet-complete{
             background:linear-gradient(90deg,#16a34a,#22c55e);
@@ -1887,6 +1937,10 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             #ep13 .ep-today-fill::before,
             #ep13 .ep-today-fill::after{animation:none!important;}
             #ep13 .ep-today-fill::before{background-position:52% 35%,68% 70%;}
+            #ep13 .ep-today-break-segment{transition:none!important;}
+            #ep13 .ep-today-break-segment::before,
+            #ep13 .ep-today-break-segment::after{animation:none!important;}
+            #ep13 .ep-today-break-segment::before{background-position:52% 35%,68% 70%;}
         }
 
         @media(max-width:1100px){
@@ -2357,11 +2411,25 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                 ${breakCaption ? `<span class="ep-today-break-inline" title="${breakCaption}">· ${breakCaption}</span>` : ''}
             </div>`
             : '';
-        // Progress is based on net worked time plus only the uncovered
-        // mandatory break allowance, not the total length of past breaks.
-        const todayPct = isDayOff ? 100 : (grossTarget > 0
-            ? clamp((todayWorked / grossTarget) * 100, 0, 100)
-            : 100);
+        // Visual progress separately credits up to the REQUIRED mandatory
+        // break (never an entire long off-clock absence). Leave the net target,
+        // finish-time, overtime and buffer calculations above unchanged.
+        // Extra net work can still satisfy an uncovered break requirement.
+        const visualBreakTarget = !isDayOff && effTarget > 0
+            ? today.requiredBreakMinutes : 0;
+        const visualTotalTarget = Math.max(0, effTarget) + visualBreakTarget;
+        const creditedBreak = Math.min(visualBreakTarget,
+            Math.max(today.enteredBreakMinutes, today.offClockGapMinutes));
+        const visualWork = Math.min(Math.max(0, todayWorked),
+            Math.max(0, visualTotalTarget - creditedBreak));
+        const visualDone = Math.min(visualTotalTarget, visualWork + creditedBreak);
+        const todayPct = isDayOff || visualTotalTarget <= 0 ? 100
+            : clamp((visualDone / visualTotalTarget) * 100, 0, 100);
+        const yellowShare = visualDone > 0
+            ? clamp(creditedBreak / visualDone * 100, 0, 100) : 0;
+        const breakVisualLabel = visualBreakTarget > 0
+            ? `Work: ${fmt(todayWorked)} · mandatory break: ${fmt(creditedBreak)} / ${fmt(visualBreakTarget)} credited`
+            : `Work: ${fmt(todayWorked)}`;
         const leaveAt = today.isRunning && todayRemaining > 0 ? new Date(Date.now() + todayRemaining * 60000) : null;
         let statusHtml;
         if (isDayOff) {
@@ -2406,13 +2474,16 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                     </div>
 
                     <div class="ep-today-track" role="progressbar"
-                         aria-label="Today's worked time progress"
+                         aria-label="Today's work and mandatory break progress"
+                         title="${breakVisualLabel}"
                          aria-valuemin="0" aria-valuemax="100"
                          aria-valuenow="${Math.round(todayPct)}">
                         <div
-                            class="ep-today-fill${todayDone ? ' ep-comet-complete' : todayPct <= 0 ? ' ep-comet-empty' : ''}"
+                            class="ep-today-fill${todayDone ? ' ep-comet-complete' : todayPct <= 0 ? ' ep-comet-empty' : ''}${creditedBreak > 0 ? ' ep-has-break' : ''}"
                             style="width:${todayPct.toFixed(1)}%;"
-                        ></div>
+                        >${creditedBreak > 0
+                            ? `<span class="ep-today-break-segment" style="width:${yellowShare.toFixed(2)}%;"></span>`
+                            : ''}</div>
                     </div>
                     ${standardHtml}
                 </div>
