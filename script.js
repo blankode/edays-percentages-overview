@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         eDays Analyzer Pro
 // @namespace    http://tampermonkey.net/
-// @version      31.1
+// @version      31.2
 // @description  Compact, live eDays timesheet dashboard: Today work/finish/break tracking, office attendance targets, buffer & outlook, rota progress, and Office Planner. Includes native toolbar integration, minimized view, and dark mode.
 // @match        https://*.e-days.com/*
 // @updateURL    https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
@@ -10,6 +10,7 @@
 // @run-at       document-start
 // ==/UserScript==
 
+// Changelog v31.2: Share the chronological Today progress renderer between expanded and minimized modes, including seamless blue/yellow segments, pause-colored comet and timeline tooltip. Reserve half the visual track in distinct grey for a half-day absence (AM left, PM right; unspecified half displayed on the right without claiming a time). Progress fills only the working half. Existing work targets, buffer and rota arithmetic remain unchanged.
 // Changelog v31.1: Preserve the chronological yellow pause segment immediately after clock-in by retaining the zero-minute open period as a timeline boundary. No work time is credited before it accrues; calculations and animation styling remain unchanged.
 // Changelog v31.0: Render Today as chronological work/pause intervals, including multiple and overnight intervals, with continuous blue/yellow gradients and a comet matching the latest segment. Scale to elapsed timeline plus remaining target; do not infer timestamps for manually entered breaks. Preserve existing time and buffer arithmetic.
 // Changelog v30.9: Today progress now distinguishes credited mandatory break time in yellow from logged work in blue. The bar uses an 8h-net-work-plus-required-break visual baseline, caps credited break time at the mandatory allowance, and retains existing finish/overtime/buffer calculations. The comet's trailing tip becomes warm yellow over the break segment, with moving gold particles and reduced-motion support; day-off and no-required-break bars keep their original appearance.
@@ -1811,7 +1812,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
         #ep13.ep-mini-mode .ep-mini-meter>span{border-radius:5px;}
 
         /* v30.0 — compact comet tip: clipped to the 6px Today progress track.
-           No detached neon glow, no effect on other or Minimized progress bars. */
+           No detached neon glow; shared only by the two Today progress bars. */
         #ep13 .ep-today-track{
             position:relative;
             isolation:isolate;
@@ -1819,6 +1820,27 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             border-radius:999px;
             background:${T.isDark?'rgba(165,185,215,.20)':'#e8edf5'};
         }
+        #ep13 .ep-today-work-lane{
+            position:relative;
+            height:100%;
+            width:100%;
+            border-radius:inherit;
+            overflow:hidden;
+        }
+        #ep13 .ep-today-track.ep-half-day .ep-today-work-lane{width:50%;}
+        #ep13 .ep-today-track.ep-half-am .ep-today-work-lane{margin-left:50%;}
+        #ep13 .ep-today-track.ep-half-am .ep-today-work-lane,
+        #ep13 .ep-today-track.ep-half-am .ep-today-fill{border-top-left-radius:0;border-bottom-left-radius:0;}
+        #ep13 .ep-today-track.ep-half-pm .ep-today-work-lane,
+        #ep13 .ep-today-track.ep-half-pm .ep-today-fill.ep-comet-complete{border-top-right-radius:0;border-bottom-right-radius:0;}
+        #ep13 .ep-today-absence-segment{
+            position:absolute;top:0;bottom:0;right:0;width:50%;
+            background:${T.isDark?'#69717d':'#a0a9b5'};
+            pointer-events:none;
+        }
+        #ep13 .ep-half-am .ep-today-absence-segment{left:0;right:auto;}
+        #ep13.ep-mini-mode .ep-mini-today .ep-today-track{height:4px;flex:0 0 4px;}
+        #ep13.ep-mini-mode .ep-mini-today .ep-today-fill::after{width:6px;height:6px;}
         #ep13 .ep-today-fill{
             position:relative;
             isolation:isolate;
@@ -2387,6 +2409,55 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
         return buildTodayTimeline(getTimesheetPeriods(today.el).map(getPeriodTimeValues),
             nowMinute, remaining, today.isRunning, today.ongoingGapMinutes>0);
     };
+    // One visual renderer for both layouts. The grey absence is a reserved
+    // half of the normal working day, not additional worked time or a break.
+    const renderTodayProgress = (today, grossTarget, remaining, compact = false) => {
+        const trackClass = 'ep-today-track' + (compact ? ' ep-mini-meter' : '');
+        if (!today) return '<div class="'+trackClass+'" aria-label="No Today entry"></div>';
+        const isDayOff = today.targetMinutes === 0;
+        const todayDone = isDayOff || remaining === 0;
+        const todayWorked = today.workedMinutes;
+        const timeline = getTodayVisualTimeline(today,remaining);
+        const hasTimeline = timeline.elapsed > 0;
+        const todayPct = hasTimeline ? clamp(timeline.elapsed / timeline.total * 100,0,100)
+            : isDayOff || grossTarget<=0 ? 100 : clamp(todayWorked/grossTarget*100,0,100);
+        const clockLabel = minute => {
+            const m = ((minute%1440)+1440)%1440;
+            return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')+
+                (minute>=1440?' (+1 day)':'');
+        };
+        const breakVisualLabel = hasTimeline ? timeline.segments.map(p=>
+            (p.kind==='work'?'Work':'Pause')+' '+clockLabel(p.start)+'–'+clockLabel(p.end)).join(' · ')
+            : 'Work: '+fmt(todayWorked);
+        let cursor = 0;
+        const stops = [];
+        for (const p of timeline.segments) {
+            const start = cursor/timeline.elapsed*100;
+            cursor += p.minutes;
+            const end = cursor/timeline.elapsed*100;
+            const color = p.kind==='break'?'#fbbf24':'#168aff';
+            const fade = Math.min(.25,(end-start)/4);
+            stops.push(color+' '+(start+fade).toFixed(4)+'%',color+' '+(end-fade).toFixed(4)+'%');
+        }
+        const timelineGradient = stops.length ? 'background:linear-gradient(90deg,'+stops.join(',')+');' : '';
+        const endsInBreak = timeline.segments.at(-1)?.kind==='break';
+
+        const halfDay = today.isHalfDay && today.targetMinutes > 0;
+        const absenceAM = halfDay && today.halfDayPart === 'AM';
+        const absenceLabel = halfDay
+            ? ' · '+fmt(HALF_DAY_MINUTES)+' half-day absence'+(today.halfDayPart ? ' ('+today.halfDayPart+')' : ' (AM/PM unspecified)')
+            : '';
+        const fill = `<div class="ep-today-fill${todayDone ? ' ep-comet-complete' : todayPct <= 0 ? ' ep-comet-empty' : ''}${endsInBreak ? ' ep-pause-tip' : ''}"
+            style="width:${todayPct.toFixed(1)}%;${timelineGradient}"></div>`;
+        return `<div class="${trackClass}${halfDay ? ' ep-half-day'+(absenceAM ? ' ep-half-am' : ' ep-half-pm') : ''}" role="progressbar"
+            aria-label="Today chronological work and pause progress${halfDay ? ', working half of day' : ''}"
+            title="${breakVisualLabel}${absenceLabel}"
+            aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(todayPct)}">
+            ${halfDay ? '<div class="ep-today-absence-segment" aria-hidden="true"></div>' : ''}
+            <div class="ep-today-work-lane">${fill}</div>
+        </div>`;
+    };
+
     const buildTodayStrip = ({
         T,
         ds
@@ -2422,30 +2493,6 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                 ${breakCaption ? `<span class="ep-today-break-inline" title="${breakCaption}">· ${breakCaption}</span>` : ''}
             </div>`
             : '';
-        const timeline = getTodayVisualTimeline(today,todayRemaining);
-        const hasTimeline = timeline.elapsed > 0;
-        const todayPct = hasTimeline ? clamp(timeline.elapsed / timeline.total * 100,0,100)
-            : isDayOff || grossTarget<=0 ? 100 : clamp(todayWorked/grossTarget*100,0,100);
-        const clockLabel = minute => {
-            const m = ((minute%1440)+1440)%1440;
-            return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')+
-                (minute>=1440?' (+1 day)':'');
-        };
-        const breakVisualLabel = hasTimeline ? timeline.segments.map(p=>
-            (p.kind==='work'?'Work':'Pause')+' '+clockLabel(p.start)+'–'+clockLabel(p.end)).join(' · ')
-            : 'Work: '+fmt(todayWorked);
-        let cursor = 0;
-        const stops = [];
-        for (const p of timeline.segments) {
-            const start = cursor/timeline.elapsed*100;
-            cursor += p.minutes;
-            const end = cursor/timeline.elapsed*100;
-            const color = p.kind==='break'?'#fbbf24':'#168aff';
-            const fade = Math.min(.25,(end-start)/4);
-            stops.push(color+' '+(start+fade).toFixed(4)+'%',color+' '+(end-fade).toFixed(4)+'%');
-        }
-        const timelineGradient = stops.length ? 'background:linear-gradient(90deg,'+stops.join(',')+');' : '';
-        const endsInBreak = timeline.segments.at(-1)?.kind==='break';
         const leaveAt = today.isRunning && todayRemaining > 0 ? new Date(Date.now() + todayRemaining * 60000) : null;
         let statusHtml;
         if (isDayOff) {
@@ -2489,16 +2536,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                         ${statusHtml}
                     </div>
 
-                    <div class="ep-today-track" role="progressbar"
-                         aria-label="Today chronological work and pause progress"
-                         title="${breakVisualLabel}"
-                         aria-valuemin="0" aria-valuemax="100"
-                         aria-valuenow="${Math.round(todayPct)}">
-                        <div
-                            class="ep-today-fill${todayDone ? ' ep-comet-complete' : todayPct <= 0 ? ' ep-comet-empty' : ''}${endsInBreak ? ' ep-pause-tip' : ''}"
-                            style="width:${todayPct.toFixed(1)}%;${timelineGradient}"
-                        ></div>
-                    </div>
+                    ${renderTodayProgress(today,grossTarget,todayRemaining)}
                     ${standardHtml}
                 </div>
 
@@ -2791,7 +2829,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
         const monthPct=ds.realRota>0?Math.round(ds.progressPct):0;
         const today=getTodayInfo();
         const includeBuffer=localStorage.getItem(LS.TODAY_BUF)==='true';
-        let todayValue='—',todayDetails='No Today entry in this month',todayPct=0,todayStandardDetails='',todayFullDetails='';
+        let todayValue='—',todayDetails='No Today entry in this month',todayProgress=renderTodayProgress(null,0,0,true),todayStandardDetails='',todayFullDetails='';
         if(today){
             const dailyTarget=today.targetMinutes;
             let target=dailyTarget;
@@ -2808,7 +2846,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                 :grossTarget===0&&includeBuffer&&remaining===0?'Covered by buffer'
                 :remaining===0?(includeBuffer&&standard&&standard.remaining>0?'Buffer-adjusted target reached':'Day complete')
                 :`${fmt(remaining)} left${leaveAt?` · leave at ${leaveAt}`:''}`;
-            todayPct=dailyTarget===0?100:grossTarget>0?clamp(today.workedMinutes/grossTarget*100,0,100):remaining===0?100:0;
+            todayProgress=renderTodayProgress(today,grossTarget,remaining,true);
             // Keep the full explanation in the tooltip, but do not repeat
             // the leave-time line or truncate a long sentence in minimized mode.
             if(standard){
@@ -2845,7 +2883,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                     <div class="ep-mini-value">${todayValue}</div>
                     <div class="ep-mini-details" title="${todayDetails}">${todayDetails}</div>
                     ${todayStandardDetails ? `<div class="ep-mini-details ep-mini-standard" title="${todayFullDetails || todayStandardDetails}">${todayStandardDetails}</div>` : ''}
-                    <div class="ep-mini-meter"><span style="width:${todayPct.toFixed(1)}%;background:#3b82f6"></span></div>
+                    ${todayProgress}
                 </div>
                 ${ds.flexibleRota ? '' : `
                 <div class="ep-mini-tile ep-mini-office">
