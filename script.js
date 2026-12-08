@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         eDays Analyzer Pro
 // @namespace    http://tampermonkey.net/
-// @version      31.0
+// @version      31.1
 // @description  Compact, live eDays timesheet dashboard: Today work/finish/break tracking, office attendance targets, buffer & outlook, rota progress, and Office Planner. Includes native toolbar integration, minimized view, and dark mode.
 // @match        https://*.e-days.com/*
 // @updateURL    https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
@@ -10,6 +10,7 @@
 // @run-at       document-start
 // ==/UserScript==
 
+// Changelog v31.1: Preserve the chronological yellow pause segment immediately after clock-in by retaining the zero-minute open period as a timeline boundary. No work time is credited before it accrues; calculations and animation styling remain unchanged.
 // Changelog v31.0: Render Today as chronological work/pause intervals, including multiple and overnight intervals, with continuous blue/yellow gradients and a comet matching the latest segment. Scale to elapsed timeline plus remaining target; do not infer timestamps for manually entered breaks. Preserve existing time and buffer arithmetic.
 // Changelog v30.9: Today progress now distinguishes credited mandatory break time in yellow from logged work in blue. The bar uses an 8h-net-work-plus-required-break visual baseline, caps credited break time at the mandatory allowance, and retains existing finish/overtime/buffer calculations. The comet's trailing tip becomes warm yellow over the break segment, with moving gold particles and reduced-motion support; day-off and no-required-break bars keep their original appearance.
 // Changelog v30.8: Preserve the Include buffer toggle element through each Analyzer redraw so its on/off animation does not reset or flicker in Edge/Chromium. Keep event handlers bound only once, show the pressed state accessibly, and avoid reinitializing Dark Reader every 30 seconds. Ensure To today/To home retains its blue primary styling independently of Dark Reader CSS and recover Vue native scope attributes when possible; no buffer or rota arithmetic changed.
@@ -2349,7 +2350,10 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             let end = p.end ? timeToMinutes(p.end) + dayOffset : nowMinute;
             if (p.end && end < start) end += 1440;
             end = Math.min(end, nowMinute);
-            if (end > start) intervals.push({start,end});
+            // An open period starts with zero elapsed whole minutes. Keep
+            // that clock-in boundary so the preceding pause remains visible
+            // immediately, even before the first minute of new work accrues.
+            if (end > start || (!p.end && end === start)) intervals.push({start,end});
             previousStart = startClock;
             previousEnd = Math.max(start, end);
         }
