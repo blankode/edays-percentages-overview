@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         eDays Analyzer Pro
 // @namespace    http://tampermonkey.net/
-// @version      31.3
+// @version      31.4
 // @description  Compact, live eDays timesheet dashboard: Today work/finish/break tracking, office attendance targets, buffer & outlook, rota progress, and Office Planner. Includes native toolbar integration, minimized view, and dark mode.
 // @match        https://*.e-days.com/*
 // @updateURL    https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
@@ -10,6 +10,7 @@
 // @run-at       document-start
 // ==/UserScript==
 
+// Changelog v31.4: Strengthen the site-wide snowfall with 88 larger/brighter flakes, visible icy outlines in light mode, and a 32-flake mobile cap. Mount a fixed viewport overlay directly under the document root, above application stacking contexts, and use a closed shadow root so the bundled Dark Reader cannot recolor the flakes. Keep seasonal preference, click-through, hidden-tab and reduced-motion behavior.
 // Changelog v31.3: Add a site-wide, non-interactive winter snowfall overlay using lightweight CSS-only animation in an isolated shadow root. Enabled by default during December–February, with a persistent Snowfall checkbox in Analyzer Settings, reduced-motion support, fewer flakes on small screens, and no animation in hidden tabs. No changes to timesheet arithmetic or existing progress bars.
 // Changelog v31.2: Share the chronological Today progress renderer between expanded and minimized modes, including seamless blue/yellow segments, pause-colored comet and timeline tooltip. Reserve half the visual track in distinct grey for a half-day absence (AM left, PM right; unspecified half displayed on the right without claiming a time). Progress fills only the working half. Existing work targets, buffer and rota arithmetic remain unchanged.
 // Changelog v31.1: Preserve the chronological yellow pause segment immediately after clock-in by retaining the zero-minute open period as a timeline boundary. No work time is credited before it accrues; calculations and animation styling remain unchanged.
@@ -107,22 +108,28 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             host?.remove();
             return;
         }
-        if (!document.body) return;
+        if (!document.documentElement || !document.body) return;
         if (!host) {
             host = document.createElement('div');
             host.id = id;
             host.setAttribute('aria-hidden','true');
             host.setAttribute('inert','');
-            const shadow = host.attachShadow({mode:'open'});
+            // Dark Reader traverses accessible (open) shadow roots. A closed
+            // root keeps the snow's own colors and animation styles intact.
+            const shadow = host.attachShadow({mode:'closed'});
             const style = document.createElement('style');
             style.textContent = `
-                :host{position:fixed;inset:0;z-index:999998;display:block;
+                :host{position:fixed!important;inset:0!important;
+                    width:100vw!important;height:100vh!important;height:100dvh!important;
+                    margin:0!important;padding:0!important;border:0!important;
+                    z-index:2147483646!important;display:block;
+                    background:transparent!important;filter:none!important;
                     overflow:hidden;pointer-events:none!important;contain:strict;}
                 :host([hidden]){display:none!important;}
-                .flake{position:absolute;top:-12px;left:var(--x);width:var(--size);
+                .flake{position:absolute;top:-14px;left:var(--x);width:var(--size);
                     height:var(--size);border-radius:50%;pointer-events:none;
-                    background:rgba(255,255,255,.92);
-                    box-shadow:0 0 1.5px rgba(80,125,170,.65);
+                    background:radial-gradient(circle at 38% 35%,#fff 0%,#fff 44%,#e0f2ff 78%,#c7e4f9 100%);
+                    box-shadow:0 0 1px 0.6px rgba(105,144,177,.72),0 0 4px rgba(225,243,255,.48);
                     opacity:var(--alpha);
                     animation:ep-snow-fall var(--duration) linear var(--delay) infinite;}
                 @keyframes ep-snow-fall{
@@ -133,7 +140,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                     100%{transform:translate3d(0,calc(100vh + 24px),0);}
                 }
                 :host([hidden]) .flake{animation-play-state:paused;}
-                @media(max-width:700px){.flake:nth-of-type(n+17){display:none;animation:none;}}
+                @media(max-width:700px){.flake:nth-of-type(n+33){display:none;animation:none;}}
                 @media(prefers-reduced-motion:reduce){
                     :host{display:none!important;}
                     .flake{animation:none!important;}
@@ -141,21 +148,25 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             `;
             shadow.appendChild(style);
             // Stable set of flakes. No JS animation loop or DOM updates per frame.
-            for(let i=0;i<32;i++){
+            for(let i=0;i<88;i++){
                 const flake=document.createElement('span');
                 flake.className='flake';
                 flake.style.setProperty('--x',((i*37.13+7)%100).toFixed(2)+'%');
-                flake.style.setProperty('--size',(2+(i*7%5)*.8).toFixed(1)+'px');
-                flake.style.setProperty('--alpha',(0.30+(i*3%7)*.075).toFixed(2));
+                flake.style.setProperty('--size',(3+(i*7%9)*.65).toFixed(1)+'px');
+                flake.style.setProperty('--alpha',(0.55+(i*3%7)*.065).toFixed(2));
                 flake.style.setProperty('--drift',((i%2===0?1:-1)*(12+i*11%38))+'px');
-                const duration=10+(i*7%13);
+                const duration=9+(i*7%13);
                 flake.style.setProperty('--duration',duration+'s');
                 flake.style.setProperty('--delay',(-duration*((i*0.61803398875)%1)).toFixed(2)+'s');
                 shadow.appendChild(flake);
             }
             host.hidden=document.hidden;
-            document.body.appendChild(host);
+            // Outside the app and body stacking/scroll containers: the
+            // fixed layer spans the viewport even in nested scrolling pages.
+            document.documentElement.appendChild(host);
         } else {
+            if(host.parentNode!==document.documentElement)
+                document.documentElement.appendChild(host);
             host.hidden=document.hidden;
         }
     };
