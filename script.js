@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         eDays Analyzer Pro
 // @namespace    http://tampermonkey.net/
-// @version      31.2
+// @version      31.3
 // @description  Compact, live eDays timesheet dashboard: Today work/finish/break tracking, office attendance targets, buffer & outlook, rota progress, and Office Planner. Includes native toolbar integration, minimized view, and dark mode.
 // @match        https://*.e-days.com/*
 // @updateURL    https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
@@ -10,6 +10,7 @@
 // @run-at       document-start
 // ==/UserScript==
 
+// Changelog v31.3: Add a site-wide, non-interactive winter snowfall overlay using lightweight CSS-only animation in an isolated shadow root. Enabled by default during December–February, with a persistent Snowfall checkbox in Analyzer Settings, reduced-motion support, fewer flakes on small screens, and no animation in hidden tabs. No changes to timesheet arithmetic or existing progress bars.
 // Changelog v31.2: Share the chronological Today progress renderer between expanded and minimized modes, including seamless blue/yellow segments, pause-colored comet and timeline tooltip. Reserve half the visual track in distinct grey for a half-day absence (AM left, PM right; unspecified half displayed on the right without claiming a time). Progress fills only the working half. Existing work targets, buffer and rota arithmetic remain unchanged.
 // Changelog v31.1: Preserve the chronological yellow pause segment immediately after clock-in by retaining the zero-minute open period as a timeline boundary. No work time is credited before it accrues; calculations and animation styling remain unchanged.
 // Changelog v31.0: Render Today as chronological work/pause intervals, including multiple and overnight intervals, with continuous blue/yellow gradients and a comet matching the latest segment. Scale to elapsed timeline plus remaining target; do not infer timestamps for manually entered breaks. Preserve existing time and buffer arithmetic.
@@ -89,6 +90,74 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
         PLANNER_OPEN: 'ep-planner-open',
         OFF_TARGET: 'ep-office-target',
         MANDATORY_BREAK: 'ep-mandatory-break',
+        SNOWFALL: 'ep-snowfall',
+    };
+
+    // Site-wide seasonal decoration, independent of the Analyzer's render
+    // cycle and Dark Reader stylesheet lifecycle. Never touch timesheet data.
+    const isWinterSnowSeason = (date = new Date()) => [11,0,1].includes(date.getMonth());
+    const isSnowfallEnabled = () => {
+        const saved = localStorage.getItem(LS.SNOWFALL);
+        return saved === null ? isWinterSnowSeason() : saved === 'true';
+    };
+    const syncSnowfall = () => {
+        const id = 'ep-site-snowfall';
+        let host = document.getElementById(id);
+        if (!isSnowfallEnabled()) {
+            host?.remove();
+            return;
+        }
+        if (!document.body) return;
+        if (!host) {
+            host = document.createElement('div');
+            host.id = id;
+            host.setAttribute('aria-hidden','true');
+            host.setAttribute('inert','');
+            const shadow = host.attachShadow({mode:'open'});
+            const style = document.createElement('style');
+            style.textContent = `
+                :host{position:fixed;inset:0;z-index:999998;display:block;
+                    overflow:hidden;pointer-events:none!important;contain:strict;}
+                :host([hidden]){display:none!important;}
+                .flake{position:absolute;top:-12px;left:var(--x);width:var(--size);
+                    height:var(--size);border-radius:50%;pointer-events:none;
+                    background:rgba(255,255,255,.92);
+                    box-shadow:0 0 1.5px rgba(80,125,170,.65);
+                    opacity:var(--alpha);
+                    animation:ep-snow-fall var(--duration) linear var(--delay) infinite;}
+                @keyframes ep-snow-fall{
+                    0%{transform:translate3d(0,0,0);}
+                    25%{transform:translate3d(var(--drift),25vh,0);}
+                    50%{transform:translate3d(0,50vh,0);}
+                    75%{transform:translate3d(calc(var(--drift) * -1),75vh,0);}
+                    100%{transform:translate3d(0,calc(100vh + 24px),0);}
+                }
+                :host([hidden]) .flake{animation-play-state:paused;}
+                @media(max-width:700px){.flake:nth-of-type(n+17){display:none;animation:none;}}
+                @media(prefers-reduced-motion:reduce){
+                    :host{display:none!important;}
+                    .flake{animation:none!important;}
+                }
+            `;
+            shadow.appendChild(style);
+            // Stable set of flakes. No JS animation loop or DOM updates per frame.
+            for(let i=0;i<32;i++){
+                const flake=document.createElement('span');
+                flake.className='flake';
+                flake.style.setProperty('--x',((i*37.13+7)%100).toFixed(2)+'%');
+                flake.style.setProperty('--size',(2+(i*7%5)*.8).toFixed(1)+'px');
+                flake.style.setProperty('--alpha',(0.30+(i*3%7)*.075).toFixed(2));
+                flake.style.setProperty('--drift',((i%2===0?1:-1)*(12+i*11%38))+'px');
+                const duration=10+(i*7%13);
+                flake.style.setProperty('--duration',duration+'s');
+                flake.style.setProperty('--delay',(-duration*((i*0.61803398875)%1)).toFixed(2)+'s');
+                shadow.appendChild(flake);
+            }
+            host.hidden=document.hidden;
+            document.body.appendChild(host);
+        } else {
+            host.hidden=document.hidden;
+        }
     };
 
     let miniMode = localStorage.getItem(LS.MINI_MODE) === 'true';
@@ -2610,6 +2679,13 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                         <div class="ep-settings-help">8h net work plus the mandatory break (30m by default). Off-clock gaps and entered breaks cover the requirement without adding it twice. Range 0–480m.</div>
                     </div>
 
+                    <div class="ep-settings-field">
+                        <label class="ep-settings-label" for="ep-setting-snowfall" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                            <input id="ep-setting-snowfall" type="checkbox" style="accent-color:#3b82f6;" ${isSnowfallEnabled()?'checked':''}>
+                            Snowfall effect
+                        </label>
+                        <div class="ep-settings-help">Gentle snow across e-Days. On by default in December–February; respects reduced-motion preferences.</div>
+                    </div>
                     <div class="ep-settings-error" id="ep-settings-error" role="alert"></div>
                 </div>
 
@@ -2627,6 +2703,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
         const form = overlay.querySelector('#ep-settings-form');
         const officeInput = overlay.querySelector('#ep-setting-office-target');
         const breakInput = overlay.querySelector('#ep-setting-break');
+        const snowfallInput = overlay.querySelector('#ep-setting-snowfall');
         const errorEl = overlay.querySelector('#ep-settings-error');
 
         const showError = message => {
@@ -2636,6 +2713,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
 
         const applyAndClose = () => {
             closeSettingsModal();
+            syncSnowfall();
             renderUI();
         };
 
@@ -2660,12 +2738,15 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             mandatoryBreakMinutes = Math.round(nextBreak);
             localStorage.setItem(LS.OFF_TARGET, String(offTarget));
             localStorage.setItem(LS.MANDATORY_BREAK, String(mandatoryBreakMinutes));
+            if (snowfallInput.checked !== isSnowfallEnabled())
+                localStorage.setItem(LS.SNOWFALL, String(snowfallInput.checked));
             applyAndClose();
         });
 
         overlay.querySelector('#ep-settings-reset').addEventListener('click', () => {
             localStorage.removeItem(LS.OFF_TARGET);
             localStorage.removeItem(LS.MANDATORY_BREAK);
+            localStorage.removeItem(LS.SNOWFALL);
             offTarget = DEFAULT_OFF_TARGET;
             mandatoryBreakMinutes = DEFAULT_MANDATORY_BREAK_MINUTES;
             applyAndClose();
@@ -4226,6 +4307,11 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
         }
 
         initSiteEnhancements();
+        syncSnowfall();
+        document.addEventListener('visibilitychange',syncSnowfall);
+        window.addEventListener('storage',event=>{
+            if(event.key===LS.SNOWFALL || event.key===null) syncSnowfall();
+        });
         const tick = setInterval(
             () => {
                 if ((document.querySelector('.tt_day_container') && document.querySelector('.desktop_summary'))
