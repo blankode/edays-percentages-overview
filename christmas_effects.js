@@ -7,7 +7,7 @@
     'use strict';
     if(globalThis.EPChristmasEffects) return;
     const SNOWFALL_KEY = 'ep-snowfall';
-    const BUILD = 'Christmas Test 9 — Three-dimensional Presents';
+    const BUILD = 'Christmas Test 10 — Centered Greeting & Gift Focus Fix';
     // Site-wide seasonal decoration, independent of the Analyzer's render
     // cycle and Dark Reader stylesheet lifecycle. Never touch timesheet data.
     const isWinterSnowSeason = (date = new Date()) => [11,0,1].includes(date.getMonth());
@@ -345,7 +345,12 @@
                         linear-gradient(155deg,#544034,#81604a 48%,#493125);
                     box-shadow:0 6px 16px #281a1b24,inset 0 0 0 1px #e6c6a324;
                     padding:0;}
-                .greeting{position:relative;flex:0 0 auto;text-align:center;padding:9px 5px 3px;
+                /* Fill the otherwise empty upper wall, with no separate backing. */
+                .upper-wall{flex:1 0 56px;display:grid;place-items:center;min-width:0;
+                    background:transparent;}
+                .scene:focus{outline:none;}
+                .greeting{position:relative;width:100%;box-sizing:border-box;text-align:center;padding:4px 5px;
+                    background:transparent;
                     font-family:Georgia,'Times New Roman',serif;font-size:clamp(16px,1.35vw,22px);
                     font-weight:700;font-style:italic;line-height:1.04;color:#ffe4a0;
                     text-shadow:0 1px 5px #f7bd5970;pointer-events:none;}
@@ -365,9 +370,9 @@
                 .greeting::before{left:6px;}.greeting::after{right:6px;animation-delay:-1.7s;}
                 @keyframes ep-greeting-shimmer{from{background-position:0% 50%;}to{background-position:200% 50%;}}
                 @keyframes ep-greeting-sparkle{0%,100%{opacity:.35;transform:scale(.75);}50%{opacity:1;transform:scale(1.12);}}
-                .room-stage{position:relative;flex:1 1 auto;min-height:0;aspect-ratio:180/236;
+                .room-stage{position:relative;flex:0 1 auto;min-height:0;aspect-ratio:180/236;
                     overflow:hidden;border-radius:0 0 10px 10px;
-                    background:radial-gradient(ellipse at 70% 22%,#edbb6b30,transparent 58%);}
+                    background:transparent;}
                 /* Anchor the room, tree and presents to the same floor,
                    even when the overview stretches the panel vertically. */
                 .room-composition{position:absolute;left:0;bottom:0;width:100%;aspect-ratio:180/236;}
@@ -421,7 +426,6 @@
                 .gift:hover,.gift:focus-visible{transform:translateY(-3px) scale(1.09);
                     filter:brightness(1.18);z-index:5;}
                 .gift:focus-visible{outline:2px solid #fff3ad;outline-offset:1px;border-radius:4px;}
-                .gift.opened .gift-art{filter:drop-shadow(0 0 2px #f4d18c) drop-shadow(1px 2px 1.5px #20150f80);}
                 dialog{pointer-events:auto;box-sizing:border-box;width:min(420px,calc(100vw - 36px));
                     max-height:calc(100vh - 40px);overflow:auto;border:1px solid #bba06c;
                     border-radius:17px;padding:0;background:#fcfaf4;color:#263a30;
@@ -447,17 +451,26 @@
             shadow.appendChild(style);
             const scene=document.createElement('div');
             scene.className='scene';
-            scene.innerHTML='<div class="greeting"><span class="greeting-text"><span>Merry</span> <span>Christmas!</span></span></div><div class="room-stage"><div class="room-composition">'+roomArt()+treeArt()+'<div class="gifts" role="group" aria-label="Christmas presents"></div></div></div>';
+            scene.tabIndex=-1;
+            scene.innerHTML='<div class="upper-wall"><div class="greeting"><span class="greeting-text"><span>Merry</span> <span>Christmas!</span></span></div></div><div class="room-stage"><div class="room-composition">'+roomArt()+treeArt()+'<div class="gifts" role="group" aria-label="Christmas presents"></div></div></div>';
             const gifts=scene.querySelector('.gifts');
             const dialog=document.createElement('dialog');
             dialog.setAttribute('aria-labelledby','ep-reflection-title');
             dialog.innerHTML='<div class="letter"><div class="letter-head"><span class="eyebrow">A Christmas reflection</span><button type="button" class="close" aria-label="Close reflection">×</button></div><h2 id="ep-reflection-title"></h2><div class="year past-year"></div><p class="past"></p><div class="rule"></div><div class="year next-year"></div><p class="next"></p><button type="button" class="done">Close present</button></div>';
-            let lastGift=null;
+            let lastGift=null, keyboardOpened=false;
             const close=()=>{if(dialog.open) dialog.close();};
             dialog.querySelector('.close').addEventListener('click',close);
             dialog.querySelector('.done').addEventListener('click',close);
             dialog.addEventListener('click',event=>{if(event.target===dialog) close();});
-            dialog.addEventListener('close',()=>lastGift?.focus());
+            dialog.addEventListener('close',()=>{
+                // Native dialog closure (including Escape) can restore keyboard
+                // focus styling to a mouse-clicked gift. Return pointer users
+                // to the neutral scene; retain accessible focus for keyboard users.
+                if(keyboardOpened && lastGift?.isConnected) lastGift.focus({preventScroll:true});
+                else if(scene.isConnected) scene.focus({preventScroll:true});
+                lastGift=null;
+                keyboardOpened=false;
+            });
             reflections.forEach((note,i)=>{
                 const button=document.createElement('button');
                 button.type='button';
@@ -467,7 +480,9 @@
                 button.style.setProperty('--gift-color',note.color);
                 button.style.setProperty('--ribbon',note.ribbon);
                 button.innerHTML=giftArt();
-                button.addEventListener('click',()=>{
+                button.addEventListener('click',event=>{
+                    if(dialog.open) return;
+                    keyboardOpened=event.detail===0;
                     const now=new Date();
                     // January/February still belong to the preceding festive season.
                     const year=now.getFullYear()-(now.getMonth()<2?1:0);
@@ -477,7 +492,6 @@
                     dialog.querySelector('.next-year').textContent='Looking ahead to '+(year+1);
                     dialog.querySelector('.next').textContent=note.next;
                     lastGift=button;
-                    button.classList.add('opened');
                     button.setAttribute('aria-label','Reopen Christmas present '+(i+1));
                     if(!dialog.open) dialog.showModal();
                 });
