@@ -7,7 +7,7 @@
 // @updateURL    none
 // @downloadURL  none
 // @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/theme.js?release=20.4-theme-split-1
-// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/christmas-effects-testing/christmas_effects.js?test=1
+// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/christmas-effects-testing/christmas_effects.js?test=2
 // @run-at       document-start
 // ==/UserScript==
 
@@ -2618,9 +2618,9 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                     <div class="ep-settings-field">
                         <label class="ep-settings-label" for="ep-setting-snowfall" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
                             <input id="ep-setting-snowfall" type="checkbox" style="accent-color:#3b82f6;" ${ChristmasEffects?.isSnowfallEnabled()?'checked':''}>
-                            Snowfall effect
+                            Christmas effects
                         </label>
-                        <div class="ep-settings-help">Gentle snow across e-Days. On by default in December–February; respects reduced-motion preferences.</div>
+                        <div class="ep-settings-help">Seasonal snowfall and Christmas tree. On by default in December–February; respects reduced-motion preferences.</div>
                     </div>
                     <div class="ep-settings-error" id="ep-settings-error" role="alert"></div>
                 </div>
