@@ -7,7 +7,7 @@
 // @updateURL    none
 // @downloadURL  none
 // @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/theme.js?release=20.4-theme-split-1
-// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/326a146e2e217a770a598d2da76b2c9b60e56ea4/christmas_effects.js
+// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/64d1b096ea5f968bd008cbf0f77dd509be725a4f/christmas_effects.js
 // @run-at       document-start
 // ==/UserScript==
 
@@ -2620,7 +2620,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                             <input id="ep-setting-snowfall" type="checkbox" style="accent-color:#3b82f6;" ${ChristmasEffects?.isSnowfallEnabled()?'checked':''}>
                             Christmas effects
                         </label>
-                        <div class="ep-settings-help">Seasonal snowfall across e-Days and a Christmas tree on Time Tracking. On by default in December–February; respects reduced-motion preferences. Loaded module: ${ChristmasEffects?.build || 'Older or unavailable Christmas module'}.</div>
+                        <div class="ep-settings-help">Seasonal snowfall across e-Days (default: December–February). Christmas tree on the expanded Time Tracking overview only, December 14–31. Respects reduced-motion preferences. Loaded module: ${ChristmasEffects?.build || 'Older or unavailable Christmas module'}.</div>
                     </div>
                     <div class="ep-settings-error" id="ep-settings-error" role="alert"></div>
                 </div>
@@ -3233,6 +3233,9 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
         }
         // Seasonal layout owns only our injected Analyzer; the native
         // Timesheet header and remaining day cards keep their original place.
+        // Set the mode before the seasonal layout hook, so minimizing restores
+        // the original full-width overview immediately, without a second render.
+        container.classList.toggle('ep-mini-mode', miniMode);
         const overviewMount = ChristmasEffects?.getOverviewMount?.(container) || container;
         if (v3Header) {
             if (v3Header.header.nextElementSibling !== overviewMount)
