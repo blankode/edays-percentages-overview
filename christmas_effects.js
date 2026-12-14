@@ -19,11 +19,12 @@
     const isTimeTrackingPage = () => [...document.querySelectorAll(
         '[id^="timesheet-day-"], .tt_day_container'
     )].some(day => day.getClientRects().length > 0);
-    const effectsActive = () => isSnowfallEnabled() && isTimeTrackingPage();
+    const treeActive = () => isSnowfallEnabled() && isTimeTrackingPage();
     const syncSnowfall = () => {
         const id = 'ep-site-snowfall';
         let host = document.getElementById(id);
-        if (!effectsActive()) {
+        // Snowfall is site-wide; only the tree depends on the Timesheet.
+        if (!isSnowfallEnabled()) {
             host?.remove();
             return;
         }
@@ -144,14 +145,14 @@
         style.id='ep-christmas-overview-style';
         style.textContent=`
             #ep-christmas-overview{
-                display:grid;grid-template-columns:clamp(112px,13%,180px) minmax(0,1fr);
+                display:grid;grid-template-columns:clamp(136px,calc(13% + 24px),204px) minmax(0,1fr);
                 gap:12px;align-items:center;width:100%;min-width:0;box-sizing:border-box;
                 container:ep-christmas-layout / inline-size;
             }
             #ep-christmas-overview > #ep13{width:100%;min-width:0;box-sizing:border-box;
                 container:ep-christmas-content / inline-size;}
             #ep-christmas-overview > #ep-christmas-tree{min-width:0;width:100%;align-self:center;}
-            #ep-christmas-overview:has(> #ep13.ep-mini-mode){grid-template-columns:104px minmax(0,1fr);}
+            #ep-christmas-overview:has(> #ep13.ep-mini-mode){grid-template-columns:128px minmax(0,1fr);}
             @container ep-christmas-layout (max-width:820px){
                 #ep-christmas-overview > #ep-christmas-tree{display:none!important;}
                 #ep-christmas-overview > #ep13{grid-column:1 / -1;}
@@ -220,7 +221,8 @@
             style.textContent=`
                 :host{display:block;position:relative!important;min-width:0;width:100%;
                     background:transparent!important;filter:none!important;
-                    pointer-events:none!important;margin:0!important;padding:0!important;border:0!important;
+                    pointer-events:none!important;margin:0!important;padding:0 0 0 24px!important;border:0!important;
+                    box-sizing:border-box;
                     font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#eef6f1;}
                 .scene{position:relative;width:100%;max-width:180px;margin:auto;
                     pointer-events:none;user-select:none;}
@@ -320,7 +322,7 @@
     // Return the stable mount node to renderUI, so subsequent analytics
     // refreshes do not detach the overview from its Christmas column.
     const getOverviewMount = overview => {
-        if(!effectsActive()){
+        if(!treeActive()){
             if(overviewLayout) removeTree();
             return overview;
         }
@@ -337,7 +339,7 @@
     };
     const syncEffects = () => {
         syncSnowfall();
-        if(!effectsActive()){
+        if(!treeActive()){
             if(overviewLayout) removeTree();
             return;
         }
