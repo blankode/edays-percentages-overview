@@ -7,7 +7,7 @@
     'use strict';
     if(globalThis.EPChristmasEffects) return;
     const SNOWFALL_KEY = 'ep-snowfall';
-    const BUILD = 'Christmas Test 8 — Festive Lights, Window Snow & Greeting';
+    const BUILD = 'Christmas Test 9 — Three-dimensional Presents';
     // Site-wide seasonal decoration, independent of the Analyzer's render
     // cycle and Dark Reader stylesheet lifecycle. Never touch timesheet data.
     const isWinterSnowSeason = (date = new Date()) => [11,0,1].includes(date.getMonth());
@@ -300,6 +300,30 @@
         <rect x="0" y="231" width="180" height="5" fill="#523326"/>
     </svg>`;
 
+    // Three visible box faces, wrapping ribbon and sculpted bow.
+    // The SVG stays inside each real button so keyboard/click behavior is unchanged.
+    const giftArt = () => `<svg class="gift-art" viewBox="0 0 52 50" aria-hidden="true" focusable="false">
+        <ellipse cx="27" cy="45" rx="23" ry="3" fill="#211710" opacity=".34"/>
+        <path class="gift-paper" d="M4 20 34 22 34 44 4 41Z" stroke="#291c19" stroke-opacity=".35" stroke-width=".65"/>
+        <path class="gift-paper" d="M34 22 48 13 48 35 34 44Z" stroke="#291c19" stroke-opacity=".35" stroke-width=".65"/>
+        <path d="M34 22 48 13 48 35 34 44Z" fill="#21131b" opacity=".31"/>
+        <path class="gift-paper" d="M4 20 18 11 48 13 34 22Z" stroke="#fff" stroke-opacity=".26" stroke-width=".65"/>
+        <path d="M4 20 18 11 48 13 34 22Z" fill="#fff5df" opacity=".24"/>
+        <path class="gift-ribbon" d="M15 20.7 22 21.2 22 42.8 15 42.1Z M15 20.7 29 11.7 36 12.2 22 21.2Z"/>
+        <path class="gift-ribbon" d="M4 28 34 30.5 48 21.5 48 26 34 35 4 32.5Z"/>
+        <path d="M34 30.5 48 21.5 48 26 34 35Z" fill="#28190c" opacity=".20"/>
+        <path class="gift-ribbon" d="M10 16.2 40 18.2 45 15 15 13Z"/>
+        <path d="M5 21 5 40 M5 21 33 23 M35 23 47 15" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width=".7" stroke-linecap="round"/>
+        <g stroke="var(--ribbon)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M25 15C9 14 12 3 19 7Q24 10 25 15Z" fill="var(--ribbon)" fill-opacity=".29"/>
+            <path d="M25 15C29 3 42 5 36 12Q32 16 25 15Z" fill="var(--ribbon)" fill-opacity=".29"/>
+            <path d="M25 15Q20 18 18 25L22 23 23 26Q25 19 27 16" fill="var(--ribbon)" stroke-width=".6"/>
+            <path d="M26 15Q32 16 37 21L33 21 32 24Q30 19 25 16" fill="var(--ribbon)" stroke-width=".6"/>
+            <ellipse cx="25.6" cy="15" rx="3.1" ry="2.3" fill="var(--ribbon)" stroke-width=".8"/>
+        </g>
+        <path d="M15 8Q18 7 22 12 M29 12Q34 7 36 8" stroke="#fff" stroke-opacity=".65" stroke-width=".8" fill="none" stroke-linecap="round"/>
+    </svg>`;
+
     const createTree = () => {
             const host = document.createElement('div');
             host.id=treeId;
@@ -320,7 +344,7 @@
                     background:repeating-linear-gradient(90deg,transparent 0 19px,#34201929 19px 20px),
                         linear-gradient(155deg,#544034,#81604a 48%,#493125);
                     box-shadow:0 6px 16px #281a1b24,inset 0 0 0 1px #e6c6a324;
-                    padding:0 0 9px;}
+                    padding:0;}
                 .greeting{position:relative;flex:0 0 auto;text-align:center;padding:9px 5px 3px;
                     font-family:Georgia,'Times New Roman',serif;font-size:clamp(16px,1.35vw,22px);
                     font-weight:700;font-style:italic;line-height:1.04;color:#ffe4a0;
@@ -342,12 +366,14 @@
                 @keyframes ep-greeting-shimmer{from{background-position:0% 50%;}to{background-position:200% 50%;}}
                 @keyframes ep-greeting-sparkle{0%,100%{opacity:.35;transform:scale(.75);}50%{opacity:1;transform:scale(1.12);}}
                 .room-stage{position:relative;flex:1 1 auto;min-height:0;aspect-ratio:180/236;
-                    overflow:hidden;border-radius:10px 10px 0 0;
+                    overflow:hidden;border-radius:0 0 10px 10px;
                     background:radial-gradient(ellipse at 70% 22%,#edbb6b30,transparent 58%);}
+                /* Anchor the room, tree and presents to the same floor,
+                   even when the overview stretches the panel vertically. */
+                .room-composition{position:absolute;left:0;bottom:0;width:100%;aspect-ratio:180/236;}
                 .room-art{position:absolute;left:0;bottom:0;width:100%;height:auto;display:block;}
                 .tree-art{position:absolute;left:0;bottom:2%;display:block;width:77%;
                     height:auto;overflow:visible;filter:drop-shadow(2px 3px 4px rgba(10,25,18,.45));}
-                .gifts{flex-shrink:0;}
                 .hearth-glow{animation:ep-hearth-glow 2.4s ease-in-out infinite;}
                 .hearth-flames{transform-box:fill-box;transform-origin:center bottom;
                     animation:ep-hearth-flame 1.65s ease-in-out infinite;}
@@ -376,28 +402,26 @@
                 .star{filter:drop-shadow(0 0 5px #f6c95d);animation:ep-tree-star 3.8s ease-in-out infinite;}
                 @keyframes ep-tree-twinkle{0%,100%{opacity:.55;}50%{opacity:1;}}
                 @keyframes ep-tree-star{0%,100%{opacity:.88;}50%{opacity:1;}}
-                .gifts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));
-                    gap:4px;align-items:end;margin:-7px 7px 0;position:relative;z-index:2;}
-                .gift{grid-column:span 2;position:relative;display:block;width:100%;height:clamp(23px,3vw,43px);
-                    box-sizing:border-box;cursor:pointer;pointer-events:auto;
-                    border:1px solid rgba(255,255,255,.26);border-radius:3px;
-                    background:linear-gradient(125deg,rgba(255,255,255,.19),transparent 40%,rgba(0,0,0,.22)),var(--gift-color);
-                    box-shadow:0 3px 5px #13241c35,inset 0 1px 0 #ffffff35;
-                    transition:transform .18s ease,filter .18s ease;}
-                .gift:nth-child(1){grid-column:2/span 2;transform:rotate(-5deg);}
-                .gift:nth-child(2){grid-column:4/span 2;transform:rotate(4deg);}
-                .gift::before,.gift::after{content:'';position:absolute;pointer-events:none;background:var(--ribbon);}
-                .gift::before{width:18%;left:41%;top:0;bottom:0;}
-                .gift::after{height:20%;top:30%;left:0;right:0;}
-                .bow{position:absolute;left:50%;top:-5px;width:46%;height:9px;transform:translateX(-50%);pointer-events:none;}
-                .bow::before,.bow::after{content:'';position:absolute;width:50%;height:8px;
-                    border:2px solid var(--ribbon);box-sizing:border-box;top:0;}
-                .bow::before{left:0;border-radius:70% 70% 0 70%;transform:rotate(18deg);}
-                .bow::after{right:0;border-radius:70% 70% 70% 0;transform:rotate(-18deg);}
-                .gift:hover,.gift:focus-visible{transform:translateY(-4px) scale(1.05);filter:brightness(1.14);z-index:2;}
-                .gift:focus-visible{outline:2px solid #fff3ad;outline-offset:3px;}
-                .gift.opened{box-shadow:0 0 0 1px #e1c47b,0 3px 5px #13241c35;}
-                .gift.opened .bow{transform:translateX(-50%) rotate(9deg);}
+                .gifts{position:absolute;inset:0;z-index:2;pointer-events:none;}
+                .gift{position:absolute;display:block;padding:0;border:0;background:none;
+                    height:auto;aspect-ratio:52/50;cursor:pointer;pointer-events:auto;
+                    -webkit-tap-highlight-color:transparent;overflow:visible;
+                    transform-origin:center 85%;transition:transform .18s ease,filter .18s ease;}
+                /* Two larger packages at the back, three smaller ones in front.
+                   All positions are relative to the illustrated room's floor. */
+                .gift:nth-child(1){left:12%;bottom:10%;width:24%;z-index:1;transform:rotate(-5deg);}
+                .gift:nth-child(2){left:43%;bottom:10%;width:23%;z-index:1;transform:rotate(4deg);}
+                .gift:nth-child(3){left:3%;bottom:2.8%;width:23%;z-index:2;transform:rotate(-4deg);}
+                .gift:nth-child(4){left:27%;bottom:2%;width:27%;z-index:3;transform:rotate(2deg);}
+                .gift:nth-child(5){left:54%;bottom:2.8%;width:21%;z-index:2;transform:rotate(5deg);}
+                .gift-art{display:block;width:100%;height:auto;overflow:visible;pointer-events:none;
+                    filter:drop-shadow(1px 2px 1.5px #20150f80);}
+                .gift-paper{fill:var(--gift-color);}
+                .gift-ribbon{fill:var(--ribbon);}
+                .gift:hover,.gift:focus-visible{transform:translateY(-3px) scale(1.09);
+                    filter:brightness(1.18);z-index:5;}
+                .gift:focus-visible{outline:2px solid #fff3ad;outline-offset:1px;border-radius:4px;}
+                .gift.opened .gift-art{filter:drop-shadow(0 0 2px #f4d18c) drop-shadow(1px 2px 1.5px #20150f80);}
                 dialog{pointer-events:auto;box-sizing:border-box;width:min(420px,calc(100vw - 36px));
                     max-height:calc(100vh - 40px);overflow:auto;border:1px solid #bba06c;
                     border-radius:17px;padding:0;background:#fcfaf4;color:#263a30;
@@ -423,7 +447,7 @@
             shadow.appendChild(style);
             const scene=document.createElement('div');
             scene.className='scene';
-            scene.innerHTML='<div class="greeting"><span class="greeting-text"><span>Merry</span> <span>Christmas!</span></span></div><div class="room-stage">'+roomArt()+treeArt()+'</div><div class="gifts" role="group" aria-label="Christmas presents"></div>';
+            scene.innerHTML='<div class="greeting"><span class="greeting-text"><span>Merry</span> <span>Christmas!</span></span></div><div class="room-stage"><div class="room-composition">'+roomArt()+treeArt()+'<div class="gifts" role="group" aria-label="Christmas presents"></div></div></div>';
             const gifts=scene.querySelector('.gifts');
             const dialog=document.createElement('dialog');
             dialog.setAttribute('aria-labelledby','ep-reflection-title');
@@ -442,7 +466,7 @@
                 button.title='Open a Christmas present';
                 button.style.setProperty('--gift-color',note.color);
                 button.style.setProperty('--ribbon',note.ribbon);
-                button.innerHTML='<span class="bow" aria-hidden="true"></span>';
+                button.innerHTML=giftArt();
                 button.addEventListener('click',()=>{
                     const now=new Date();
                     // January/February still belong to the preceding festive season.
