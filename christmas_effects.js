@@ -7,7 +7,7 @@
     'use strict';
     if(globalThis.EPChristmasEffects) return;
     const SNOWFALL_KEY = 'ep-snowfall';
-    const BUILD = 'Christmas Test 6 — Full-height Cozy Room';
+    const BUILD = 'Christmas Test 7 — Sticky Header Fix';
     // Site-wide seasonal decoration, independent of the Analyzer's render
     // cycle and Dark Reader stylesheet lifecycle. Never touch timesheet data.
     const isWinterSnowSeason = (date = new Date()) => [11,0,1].includes(date.getMonth());
@@ -156,7 +156,12 @@
             #ep-christmas-overview > #ep13{width:100%;min-width:0;box-sizing:border-box;
                 padding-left:0!important;
                 container:ep-christmas-content / inline-size;}
-            #ep-christmas-overview > #ep-christmas-tree{min-width:0;width:100%;align-self:stretch;}
+            /* Keep gift hover layers inside the tree's own stacking context.
+               They must scroll under the native sticky Timesheet header. */
+            #ep-christmas-overview > #ep-christmas-tree{
+                min-width:0;width:100%;align-self:stretch;
+                position:relative;z-index:0;isolation:isolate;
+            }
             /* Safety fallback until the wrapper is removed by the mount hook. */
             #ep-christmas-overview:has(> #ep13.ep-mini-mode){grid-template-columns:minmax(0,1fr);}
             #ep-christmas-overview:has(> #ep13.ep-mini-mode) > #ep-christmas-tree{display:none!important;}
@@ -298,6 +303,7 @@
             const style=document.createElement('style');
             style.textContent=`
                 :host{display:flex;position:relative!important;min-width:0;width:100%;
+                    z-index:0!important;isolation:isolate!important;
                     background:transparent!important;filter:none!important;
                     pointer-events:none!important;margin:0!important;padding:7px 0 24px 24px!important;border:0!important;
                     box-sizing:border-box;
