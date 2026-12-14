@@ -14,10 +14,16 @@
         const saved = localStorage.getItem(SNOWFALL_KEY);
         return saved === null ? isWinterSnowSeason() : saved === 'true';
     };
+    // Require a native Timesheet day card, not merely our injected overview.
+    // The visibility check also excludes retained, hidden SPA views.
+    const isTimeTrackingPage = () => [...document.querySelectorAll(
+        '[id^="timesheet-day-"], .tt_day_container'
+    )].some(day => day.getClientRects().length > 0);
+    const effectsActive = () => isSnowfallEnabled() && isTimeTrackingPage();
     const syncSnowfall = () => {
         const id = 'ep-site-snowfall';
         let host = document.getElementById(id);
-        if (!isSnowfallEnabled()) {
+        if (!effectsActive()) {
             host?.remove();
             return;
         }
@@ -80,7 +86,7 @@
         } else {
             if(host.parentNode!==document.documentElement)
                 document.documentElement.appendChild(host);
-            host.hidden=document.hidden;
+            if(host.hidden!==document.hidden) host.hidden=document.hidden;
         }
     };
 
@@ -89,7 +95,7 @@
     // Christmas tree — isolated from site styles and Dark Reader, like the snow.
     // The existing seasonal preference is the master switch for both effects.
     const treeId = 'ep-christmas-tree';
-    let treeHost = null, treeScene = null, treeObserver = null, treeFrame = 0;
+    let treeHost = null, treeDialog = null, overviewLayout = null, effectsFrame = 0;
     const reflections = [
         {title:'The small victories', past:'A year is made of more than its milestones. The small things you kept doing, even on ordinary days, deserve a moment of recognition.', next:'Make room for steady progress. Small, consistent choices can take you further than a perfect plan.', color:'#b82c45', ribbon:'#f8d477'},
         {title:'The lessons', past:'Not every plan works out. The difficult moments of a year can reveal what needs to change and what is worth keeping.', next:'Carry the lessons forward, not the weight of every setback. Give yourself permission to try a different approach.', color:'#246d9e', ribbon:'#e5f3ff'},
@@ -131,57 +137,93 @@
         </svg>`;
     };
 
-    const positionTree = () => {
-        treeFrame = 0;
-        if(!treeHost || !treeScene || treeHost.hidden) return;
-        // Anchor to the left of the central timesheet when a gutter exists.
-        // On tight layouts, use a small edge-mounted tree instead of resizing
-        // or modifying any of eDays' application containers.
-        const panel = document.querySelector('#ep13')
-            || document.querySelector('[id^="timesheet-day-"]')
-            || document.querySelector('#mainTimesheetPanel')
-            || document.querySelector('#main_content_wrapper .edays-vue3');
-        const rect = panel?.getBoundingClientRect();
-        const gutter = rect && rect.width>0 ? Math.max(0,rect.left) : 0;
-        const width = Math.min(gutter>=220?192:gutter>=160?144:120,
-            Math.max(100,Math.floor(window.innerHeight*.29)));
-        const left = Math.max(8,Math.floor(gutter-width-12));
-        treeScene.style.setProperty('--tree-width',width+'px');
-        treeScene.style.setProperty('--tree-left',left+'px');
-    };
-    const scheduleTreePosition = () => {
-        if(treeHost && !treeFrame) treeFrame = requestAnimationFrame(positionTree);
+    const layoutId = 'ep-christmas-overview';
+    const ensureLayoutStyles = () => {
+        if(document.getElementById('ep-christmas-overview-style')) return;
+        const style=document.createElement('style');
+        style.id='ep-christmas-overview-style';
+        style.textContent=`
+            #ep-christmas-overview{
+                display:grid;grid-template-columns:clamp(112px,13%,180px) minmax(0,1fr);
+                gap:12px;align-items:center;width:100%;min-width:0;box-sizing:border-box;
+                container:ep-christmas-layout / inline-size;
+            }
+            #ep-christmas-overview > #ep13{width:100%;min-width:0;box-sizing:border-box;
+                container:ep-christmas-content / inline-size;}
+            #ep-christmas-overview > #ep-christmas-tree{min-width:0;width:100%;align-self:center;}
+            #ep-christmas-overview:has(> #ep13.ep-mini-mode){grid-template-columns:104px minmax(0,1fr);}
+            @container ep-christmas-layout (max-width:820px){
+                #ep-christmas-overview > #ep-christmas-tree{display:none!important;}
+                #ep-christmas-overview > #ep13{grid-column:1 / -1;}
+            }
+            @container ep-christmas-content (max-width:1160px){
+                #ep-christmas-overview #ep13 .ep-outlook-strip,
+                #ep-christmas-overview #ep13 .ep-outlook-strip.ep-flexible-outlook{grid-template-columns:repeat(12,minmax(0,1fr));}
+                #ep-christmas-overview #ep13 .ep-outlook-heading{grid-column:span 2;}
+                #ep-christmas-overview #ep13 .ep-outlook-buffer{grid-column:span 4;}
+                #ep-christmas-overview #ep13 .ep-outlook-kpi{grid-column:span 3;}
+                #ep-christmas-overview #ep13 .ep-outlook-month{grid-column:span 6;min-height:65px;}
+                #ep-christmas-overview #ep13 .ep-outlook-strip.ep-flexible-outlook .ep-outlook-month{grid-column:1 / -1;}
+            }
+            @container ep-christmas-content (max-width:1010px){
+                #ep-christmas-overview #ep13 .ep-grid.ep-flexible-grid{grid-template-columns:minmax(0,1fr);}
+                #ep-christmas-overview #ep13 .ep-grid.ep-flexible-grid .ep-card:first-child{padding-right:0!important;}
+                #ep-christmas-overview #ep13 .ep-grid.ep-flexible-grid .ep-ring-card{border-left:0!important;padding:11px 0 2px!important;margin-top:9px;}
+                #ep-christmas-overview #ep13.ep-mini-mode .ep-mini-grid,
+                #ep-christmas-overview #ep13.ep-mini-mode .ep-mini-grid.ep-flexible-mini-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+            }
+            @container ep-christmas-content (max-width:920px){
+                #ep-christmas-overview #ep13 .ep-grid:not(.ep-flexible-grid){grid-template-columns:repeat(2,minmax(0,1fr));}
+                #ep-christmas-overview #ep13 .ep-grid:not(.ep-flexible-grid) .ep-card:first-child{grid-column:1 / -1;min-height:unset;}
+                #ep-christmas-overview #ep13 .ep-today-strip{flex-wrap:wrap;column-gap:14px;}
+                #ep-christmas-overview #ep13 .ep-today-centre{flex:1 1 65%;}
+                #ep-christmas-overview #ep13 .ep-today-actions{align-self:center;padding-left:13px;}
+            }
+            @container ep-christmas-content (max-width:650px){
+                #ep-christmas-overview #ep13 .ep-grid,
+                #ep-christmas-overview #ep13 .ep-grid:not(.ep-flexible-grid),
+                #ep-christmas-overview #ep13 .ep-grid.ep-flexible-grid{grid-template-columns:minmax(0,1fr);}
+                #ep-christmas-overview #ep13 .ep-outlook-strip,
+                #ep-christmas-overview #ep13 .ep-outlook-strip.ep-flexible-outlook{grid-template-columns:repeat(2,minmax(0,1fr));}
+                #ep-christmas-overview #ep13 .ep-outlook-heading,
+                #ep-christmas-overview #ep13 .ep-outlook-buffer,
+                #ep-christmas-overview #ep13 .ep-outlook-month{grid-column:1 / -1;}
+                #ep-christmas-overview #ep13 .ep-outlook-kpi{grid-column:auto;}
+                #ep-christmas-overview #ep13 .ep-today-label,
+                #ep-christmas-overview #ep13 .ep-today-centre{flex:1 1 100%;}
+                #ep-christmas-overview #ep13 .ep-today-actions{border:0;padding:0;}
+                #ep-christmas-overview #ep13.ep-mini-mode .ep-mini-grid,
+                #ep-christmas-overview #ep13.ep-mini-mode .ep-mini-grid.ep-flexible-mini-grid{grid-template-columns:minmax(0,1fr);}
+            }
+        `;
+        document.head.appendChild(style);
     };
     const removeTree = () => {
-        if(treeFrame) cancelAnimationFrame(treeFrame);
-        treeFrame=0;
-        treeObserver?.disconnect();
-        treeObserver=null;
-        if(treeHost) window.removeEventListener('resize',scheduleTreePosition);
-        treeHost?.remove();
-        treeHost=null;
-        treeScene=null;
-    };
-    const syncTree = () => {
-        if(!isSnowfallEnabled()){
-            removeTree();
-            return;
+        if(treeDialog?.open) treeDialog.close();
+        // Unwrap only our injected Analyzer; never move native Vue elements.
+        if(overviewLayout){
+            const overview=[...overviewLayout.children].find(el=>el.id==='ep13');
+            if(overview && overviewLayout.parentNode)
+                overviewLayout.parentNode.insertBefore(overview,overviewLayout);
+            overviewLayout.remove();
         }
-        if(!document.documentElement || !document.body) return;
-        if(treeHost && !treeHost.isConnected) removeTree();
-        if(!treeHost){
+        overviewLayout=null;
+        treeHost=null;
+        treeDialog=null;
+        document.getElementById('ep-christmas-overview-style')?.remove();
+    };
+    const createTree = () => {
             const host = document.createElement('div');
             host.id=treeId;
             const shadow=host.attachShadow({mode:'closed'});
             const style=document.createElement('style');
             style.textContent=`
-                :host{position:fixed!important;inset:0!important;z-index:2147483645!important;
-                    display:block;background:transparent!important;filter:none!important;
+                :host{display:block;position:relative!important;min-width:0;width:100%;
+                    background:transparent!important;filter:none!important;
                     pointer-events:none!important;margin:0!important;padding:0!important;border:0!important;
                     font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#eef6f1;}
-                :host([hidden]){display:none!important;}
-                .scene{position:absolute;left:var(--tree-left,8px);top:50%;width:var(--tree-width,120px);
-                    transform:translateY(-50%);pointer-events:none;user-select:none;}
+                .scene{position:relative;width:100%;max-width:180px;margin:auto;
+                    pointer-events:none;user-select:none;}
                 .tree-art{display:block;width:100%;height:auto;overflow:visible;
                     filter:drop-shadow(0 3px 4px rgba(12,48,31,.18));}
                 .bulb{filter:drop-shadow(0 0 3px var(--bulb-glow));
@@ -192,7 +234,7 @@
                 @keyframes ep-tree-star{0%,100%{opacity:.88;}50%{opacity:1;}}
                 .gifts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));
                     gap:4px;align-items:end;margin:-6px 0 0;position:relative;}
-                .gift{grid-column:span 2;position:relative;display:block;width:100%;height:clamp(25px,calc(var(--tree-width,120px)*.25),43px);
+                .gift{grid-column:span 2;position:relative;display:block;width:100%;height:clamp(23px,3vw,43px);
                     box-sizing:border-box;cursor:pointer;pointer-events:auto;
                     border:1px solid rgba(255,255,255,.26);border-radius:3px;
                     background:linear-gradient(125deg,rgba(255,255,255,.19),transparent 40%,rgba(0,0,0,.22)),var(--gift-color);
@@ -228,7 +270,6 @@
                 .done{display:block;width:100%;margin-top:22px;border:0;background:#246045;color:#fff;
                     padding:10px 14px;border-radius:8px;font:inherit;font-weight:650;font-size:13px;cursor:pointer;}
                 .close:focus-visible,.done:focus-visible{outline:2px solid #bc8e3b;outline-offset:2px;}
-                @media(max-width:700px),(max-height:360px){.scene{display:none;}}
                 @media(prefers-reduced-motion:reduce){.bulb,.star{animation:none;}.gift{transition:none;}}
             `;
             shadow.appendChild(style);
@@ -273,19 +314,43 @@
             shadow.appendChild(scene);
             shadow.appendChild(dialog);
             treeHost=host;
-            treeScene=scene;
-            host.hidden=document.hidden;
-            document.documentElement.appendChild(host);
-            treeObserver=new MutationObserver(scheduleTreePosition);
-            treeObserver.observe(document.body,{childList:true,subtree:true});
-            window.addEventListener('resize',scheduleTreePosition,{passive:true});
+            treeDialog=dialog;
+            return host;
+    };
+    // Return the stable mount node to renderUI, so subsequent analytics
+    // refreshes do not detach the overview from its Christmas column.
+    const getOverviewMount = overview => {
+        if(!effectsActive()){
+            if(overviewLayout) removeTree();
+            return overview;
         }
-        treeHost.hidden=document.hidden;
-        scheduleTreePosition();
+        if(overviewLayout && overview.parentNode===overviewLayout) return overviewLayout;
+        if(overviewLayout) removeTree();
+        ensureLayoutStyles();
+        const layout=document.createElement('div');
+        layout.id=layoutId;
+        if(overview.parentNode) overview.parentNode.insertBefore(layout,overview);
+        layout.appendChild(createTree());
+        layout.appendChild(overview);
+        overviewLayout=layout;
+        return layout;
     };
     const syncEffects = () => {
         syncSnowfall();
-        syncTree();
+        if(!effectsActive()){
+            if(overviewLayout) removeTree();
+            return;
+        }
+        const overview=document.getElementById('ep13');
+        if(overview?.isConnected) getOverviewMount(overview);
+        else if(overviewLayout && !overviewLayout.isConnected) removeTree();
+    };
+    const scheduleEffects = () => {
+        if(effectsFrame) return;
+        effectsFrame=requestAnimationFrame(()=>{
+            effectsFrame=0;
+            syncEffects();
+        });
     };
 
     let initialized = false;
@@ -294,6 +359,13 @@
         if(initialized) return;
         initialized = true;
         document.addEventListener('visibilitychange',syncEffects);
+        // eDays uses SPA navigation; re-evaluate the actual page after route
+        // changes or native DOM replacements, coalescing mutations per frame.
+        const pageObserver=new MutationObserver(scheduleEffects);
+        pageObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class','style']});
+        window.addEventListener('popstate',scheduleEffects);
+        window.addEventListener('hashchange',scheduleEffects);
+        window.addEventListener('resize',scheduleEffects,{passive:true});
         window.addEventListener('storage',event=>{
             if(event.key===SNOWFALL_KEY || event.key===null) syncEffects();
         });
@@ -304,6 +376,6 @@
     };
     const resetSnowfall = () => localStorage.removeItem(SNOWFALL_KEY);
     globalThis.EPChristmasEffects = Object.freeze({
-        init, syncSnowfall: syncEffects, isSnowfallEnabled, setSnowfallEnabled, resetSnowfall
+        init, getOverviewMount, syncSnowfall: syncEffects, isSnowfallEnabled, setSnowfallEnabled, resetSnowfall
     });
 })();
