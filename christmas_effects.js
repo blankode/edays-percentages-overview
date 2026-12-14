@@ -7,7 +7,7 @@
     'use strict';
     if(globalThis.EPChristmasEffects) return;
     const SNOWFALL_KEY = 'ep-snowfall';
-    const BUILD = 'Christmas Test 7 — Sticky Header Fix';
+    const BUILD = 'Christmas Test 8 — Festive Lights, Window Snow & Greeting';
     // Site-wide seasonal decoration, independent of the Analyzer's render
     // cycle and Dark Reader stylesheet lifecycle. Never touch timesheet data.
     const isWinterSnowSeason = (date = new Date()) => [11,0,1].includes(date.getMonth());
@@ -137,7 +137,7 @@
             <path d="M95 29 Q86 76 52 110 L66 107 M93 69 Q73 121 32 166 L48 161 M94 108 Q70 167 20 212 L40 205" fill="none" stroke="#a2d4a3" stroke-width="1.8" opacity=".38" stroke-linecap="round"/>
             <path d="M73 80 Q96 96 118 92 M52 131 Q89 152 139 144 M32 183 Q91 211 157 195" stroke="#dab260" stroke-width="1.65" fill="none" opacity=".78" stroke-linecap="round"/>
             ${[[80,91],[115,117],[58,150],[100,154],[134,188],[69,188],[112,222]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="4.3" fill="${['#c64f58','#e5b963','#b3dce7'][i%3]}" stroke="#f8e6ab" stroke-width=".7"/><circle cx="${x-1.3}" cy="${y-1.4}" r="1" fill="#fff" opacity=".7"/>`).join('')}
-            ${lights.map(([x,y],i)=>`<circle class="bulb" cx="${x}" cy="${y}" r="${i%4===0?2.9:2.2}" fill="${colors[i%colors.length]}" style="--bulb-delay:-${(i*.37).toFixed(2)}s;--bulb-glow:${colors[i%colors.length]}"/>`).join('')}
+            ${lights.map(([x,y],i)=>`<circle class="bulb" cx="${x}" cy="${y}" r="${i%4===0?2.9:2.2}" fill="${colors[i%colors.length]}" style="--bulb-delay:-${(i*1.73%9).toFixed(2)}s;--bulb-color:${colors[i%colors.length]}"/>`).join('')}
             <path class="star" d="M95 3 100 15 113 16 103 24 106 37 95 30 84 37 87 24 77 16 90 15Z" fill="url(#gold)" stroke="#fff1b1" stroke-width="1"/>
         </svg>`;
     };
@@ -267,7 +267,12 @@
             <circle cx="49" cy="36" r="8" fill="#e2ecf4" opacity=".9"/>
             <path d="M9 85L30 53 47 85Z M32 88L55 60 72 88Z" fill="#243f49"/>
             <path d="M8 84Q35 75 68 84V94H8Z" fill="#c4dce8"/>
-            ${[[22,31],[38,45],[55,52],[20,59],[35,28],[58,69],[44,64]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1" fill="#edf8ff" opacity=".84"/>`).join('')}
+            <g class="window-snow" fill="#edf8ff">
+                ${Array.from({length:22},(_,i)=>{
+                    const duration=5+(i*7%8)*.65;
+                    return `<circle class="window-flake" cx="${(13+(i*17.37%50)).toFixed(2)}" cy="15" r="${(.55+(i*3%5)*.19).toFixed(2)}" style="--window-duration:${duration.toFixed(2)}s;--window-delay:-${(duration*((i*.61803398875)%1)).toFixed(2)}s;--window-drift:${i%2===0?3:-3}px;--window-alpha:${(.45+(i%5)*.12).toFixed(2)}"/>`;
+                }).join('')}
+            </g>
         </g>
         <path d="M38 23V88 M14 55H62" stroke="#bd9b7f" stroke-width="2.5"/>
         <path d="M8 92H68" stroke="#d3ad88" stroke-width="4" stroke-linecap="round"/>
@@ -316,6 +321,26 @@
                         linear-gradient(155deg,#544034,#81604a 48%,#493125);
                     box-shadow:0 6px 16px #281a1b24,inset 0 0 0 1px #e6c6a324;
                     padding:0 0 9px;}
+                .greeting{position:relative;flex:0 0 auto;text-align:center;padding:9px 5px 3px;
+                    font-family:Georgia,'Times New Roman',serif;font-size:clamp(16px,1.35vw,22px);
+                    font-weight:700;font-style:italic;line-height:1.04;color:#ffe4a0;
+                    text-shadow:0 1px 5px #f7bd5970;pointer-events:none;}
+                .greeting-text{display:inline-block;}
+                .greeting-text span{display:block;}
+                @supports ((background-clip:text) or (-webkit-background-clip:text)){
+                    .greeting-text{background:linear-gradient(112deg,#e1a34b 0%,#ffe4a0 22%,
+                        #fff8df 31%,#f4c667 39%,#e1a34b 50%,#ffe4a0 72%,#fff8df 81%,#f4c667 89%,#e1a34b 100%);
+                        background-size:200% 100%;background-clip:text;-webkit-background-clip:text;
+                        color:transparent;-webkit-text-fill-color:transparent;text-shadow:none;
+                        filter:drop-shadow(0 1px 2px #3f231c) drop-shadow(0 0 4px #f7bd5970);
+                        animation:ep-greeting-shimmer 5.5s linear infinite;}
+                }
+                .greeting::before,.greeting::after{content:'✦';position:absolute;top:34%;
+                    color:#fff3ce;font:11px/1 Georgia,serif;text-shadow:0 0 6px #ffcf7e;
+                    animation:ep-greeting-sparkle 3.4s ease-in-out infinite;}
+                .greeting::before{left:6px;}.greeting::after{right:6px;animation-delay:-1.7s;}
+                @keyframes ep-greeting-shimmer{from{background-position:0% 50%;}to{background-position:200% 50%;}}
+                @keyframes ep-greeting-sparkle{0%,100%{opacity:.35;transform:scale(.75);}50%{opacity:1;transform:scale(1.12);}}
                 .room-stage{position:relative;flex:1 1 auto;min-height:0;aspect-ratio:180/236;
                     overflow:hidden;border-radius:10px 10px 0 0;
                     background:radial-gradient(ellipse at 70% 22%,#edbb6b30,transparent 58%);}
@@ -329,9 +354,25 @@
                 @keyframes ep-hearth-glow{0%,100%{opacity:.74;}50%{opacity:1;}}
                 @keyframes ep-hearth-flame{0%,100%{transform:scale(1,.93) skewX(-2deg);}
                     45%{transform:scale(.94,1.08) skewX(3deg);}70%{transform:scale(1.02,.98) skewX(-1deg);}}
-                .bulb{filter:drop-shadow(0 0 3px var(--bulb-glow));
-                    animation:ep-tree-twinkle 2.8s ease-in-out infinite;
-                    animation-delay:var(--bulb-delay);}
+                .window-flake{opacity:var(--window-alpha);
+                    animation:ep-window-snow var(--window-duration) linear var(--window-delay) infinite;}
+                @keyframes ep-window-snow{
+                    0%{transform:translate(0,0);}
+                    25%{transform:translate(var(--window-drift),20px);}
+                    50%{transform:translate(0,40px);}
+                    75%{transform:translate(calc(var(--window-drift) * -1),60px);}
+                    100%{transform:translate(0,80px);}
+                }
+                .bulb{color:var(--bulb-color);fill:currentColor;filter:drop-shadow(0 0 2.5px currentColor);
+                    animation:ep-tree-colors 9s linear infinite,ep-tree-twinkle 2.8s ease-in-out infinite;
+                    animation-delay:var(--bulb-delay),var(--bulb-delay);}
+                @keyframes ep-tree-colors{
+                    0%,100%{color:#ffda79;}
+                    20%{color:#ff557c;}
+                    40%{color:#68deff;}
+                    60%{color:#a7ff91;}
+                    80%{color:#d39aff;}
+                }
                 .star{filter:drop-shadow(0 0 5px #f6c95d);animation:ep-tree-star 3.8s ease-in-out infinite;}
                 @keyframes ep-tree-twinkle{0%,100%{opacity:.55;}50%{opacity:1;}}
                 @keyframes ep-tree-star{0%,100%{opacity:.88;}50%{opacity:1;}}
@@ -373,12 +414,16 @@
                 .done{display:block;width:100%;margin-top:22px;border:0;background:#246045;color:#fff;
                     padding:10px 14px;border-radius:8px;font:inherit;font-weight:650;font-size:13px;cursor:pointer;}
                 .close:focus-visible,.done:focus-visible{outline:2px solid #bc8e3b;outline-offset:2px;}
-                @media(prefers-reduced-motion:reduce){.bulb,.star,.hearth-glow,.hearth-flames{animation:none;}.gift{transition:none;}}
+                @media(prefers-reduced-motion:reduce){
+                    .bulb,.star,.hearth-glow,.hearth-flames,.greeting-text,.greeting::before,.greeting::after{animation:none;}
+                    .window-flake{animation:none;display:none;}
+                    .gift{transition:none;}
+                }
             `;
             shadow.appendChild(style);
             const scene=document.createElement('div');
             scene.className='scene';
-            scene.innerHTML='<div class="room-stage">'+roomArt()+treeArt()+'</div><div class="gifts" role="group" aria-label="Christmas presents"></div>';
+            scene.innerHTML='<div class="greeting"><span class="greeting-text"><span>Merry</span> <span>Christmas!</span></span></div><div class="room-stage">'+roomArt()+treeArt()+'</div><div class="gifts" role="group" aria-label="Christmas presents"></div>';
             const gifts=scene.querySelector('.gifts');
             const dialog=document.createElement('dialog');
             dialog.setAttribute('aria-labelledby','ep-reflection-title');
