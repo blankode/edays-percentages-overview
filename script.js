@@ -4,10 +4,10 @@
 // @version      31.4
 // @description  Compact, live eDays timesheet dashboard: Today work/finish/break tracking, office attendance targets, buffer & outlook, rota progress, and Office Planner. Includes native toolbar integration, minimized view, and dark mode.
 // @match        https://*.e-days.com/*
-// @updateURL    https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
-// @downloadURL  https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
+// @updateURL    none
+// @downloadURL  none
 // @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/theme.js?release=20.4-theme-split-1
-// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/a552d105105776c805061b520ea713e066e2417f/christmas_effects.js
+// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/christmas-effects-testing/christmas_effects.js?test=1
 // @run-at       document-start
 // ==/UserScript==
 
