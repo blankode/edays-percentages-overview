@@ -7,6 +7,7 @@
     'use strict';
     if(globalThis.EPChristmasEffects) return;
     const SNOWFALL_KEY = 'ep-snowfall';
+    const BUILD = 'Christmas Test 5 — Cozy Room';
     // Site-wide seasonal decoration, independent of the Analyzer's render
     // cycle and Dark Reader stylesheet lifecycle. Never touch timesheet data.
     const isWinterSnowSeason = (date = new Date()) => [11,0,1].includes(date.getMonth());
@@ -285,6 +286,7 @@
     const createTree = () => {
             const host = document.createElement('div');
             host.id=treeId;
+            host.setAttribute('data-ep-christmas-build', BUILD);
             const shadow=host.attachShadow({mode:'closed'});
             const style=document.createElement('style');
             style.textContent=`
@@ -460,6 +462,6 @@
     };
     const resetSnowfall = () => localStorage.removeItem(SNOWFALL_KEY);
     globalThis.EPChristmasEffects = Object.freeze({
-        init, getOverviewMount, syncSnowfall: syncEffects, isSnowfallEnabled, setSnowfallEnabled, resetSnowfall
+        build: BUILD, init, getOverviewMount, syncSnowfall: syncEffects, isSnowfallEnabled, setSnowfallEnabled, resetSnowfall
     });
 })();
