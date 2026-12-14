@@ -7,7 +7,7 @@
 // @updateURL    none
 // @downloadURL  none
 // @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/theme.js?release=20.4-theme-split-1
-// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/64d1b096ea5f968bd008cbf0f77dd509be725a4f/christmas_effects.js
+// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/7b19e16029696e64c85dbf5347e7ffbb852f48ad/christmas_effects.js
 // @run-at       document-start
 // ==/UserScript==
 
