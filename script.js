@@ -1,15 +1,17 @@
 // ==UserScript==
 // @name         eDays Analyzer Pro
 // @namespace    http://tampermonkey.net/
-// @version      31.4
+// @version      31.4.9
 // @description  Compact, live eDays timesheet dashboard: Today work/finish/break tracking, office attendance targets, buffer & outlook, rota progress, and Office Planner. Includes native toolbar integration, minimized view, and dark mode.
 // @match        https://*.e-days.com/*
-// @updateURL    none
-// @downloadURL  none
+// @updateURL    https://raw.githubusercontent.com/blankode/edays-percentages-overview/christmas-effects-testing/script.js
+// @downloadURL  https://raw.githubusercontent.com/blankode/edays-percentages-overview/christmas-effects-testing/script.js
 // @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/theme.js?release=20.4-theme-split-1
-// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/7b19e16029696e64c85dbf5347e7ffbb852f48ad/christmas_effects.js
+// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/dc7b1cbf6309961600286fe7f80db2d937ea5bc6/christmas_effects.js
 // @run-at       document-start
 // ==/UserScript==
+
+// Testing v31.4.9: Pin Christmas Test 9 and enable updates from the testing branch only.
 
 // Maintenance (version unchanged): Extract seasonal decoration into christmas_effects.js. The released dependency is pinned; experimental effects are tested separately before a version bump.
 // Changelog v31.4: Strengthen the site-wide snowfall with 88 larger/brighter flakes, visible icy outlines in light mode, and a 32-flake mobile cap. Mount a fixed viewport overlay directly under the document root, above application stacking contexts, and use a closed shadow root so the bundled Dark Reader cannot recolor the flakes. Keep seasonal preference, click-through, hidden-tab and reduced-motion behavior.
