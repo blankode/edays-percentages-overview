@@ -7,7 +7,7 @@
 // @updateURL    none
 // @downloadURL  none
 // @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/theme.js?release=20.4-theme-split-1
-// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/christmas-effects-testing/christmas_effects.js?test=2
+// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/christmas-effects-testing/christmas_effects.js?test=3
 // @run-at       document-start
 // ==/UserScript==
 
@@ -2620,7 +2620,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                             <input id="ep-setting-snowfall" type="checkbox" style="accent-color:#3b82f6;" ${ChristmasEffects?.isSnowfallEnabled()?'checked':''}>
                             Christmas effects
                         </label>
-                        <div class="ep-settings-help">Seasonal snowfall and Christmas tree. On by default in December–February; respects reduced-motion preferences.</div>
+                        <div class="ep-settings-help">Seasonal snowfall and Christmas tree on Time Tracking only. On by default in December–February; respects reduced-motion preferences.</div>
                     </div>
                     <div class="ep-settings-error" id="ep-settings-error" role="alert"></div>
                 </div>
@@ -3231,11 +3231,14 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             container = document.createElement('div');
             container.id = 'ep13';
         }
+        // Seasonal layout owns only our injected Analyzer; the native
+        // Timesheet header and remaining day cards keep their original place.
+        const overviewMount = ChristmasEffects?.getOverviewMount?.(container) || container;
         if (v3Header) {
-            if (v3Header.header.nextElementSibling !== container)
-                v3Header.header.insertAdjacentElement('afterend',container);
-        } else if (container.parentElement !== mainPanel || container !== mainPanel.firstElementChild) {
-            mainPanel.insertBefore(container,mainPanel.firstChild);
+            if (v3Header.header.nextElementSibling !== overviewMount)
+                v3Header.header.insertAdjacentElement('afterend',overviewMount);
+        } else if (overviewMount.parentElement !== mainPanel || overviewMount !== mainPanel.firstElementChild) {
+            mainPanel.insertBefore(overviewMount,mainPanel.firstChild);
         }
         // Keep a hydrated GIF/iframe intact across the 30-second Analyzer redraw.
         const existingOfficeGif = container.querySelector('.ep-office-celebration .ep-office-gif-shell');
