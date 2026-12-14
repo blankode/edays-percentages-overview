@@ -7,7 +7,7 @@
     'use strict';
     if(globalThis.EPChristmasEffects) return;
     const SNOWFALL_KEY = 'ep-snowfall';
-    const BUILD = 'Christmas Test 5 — Cozy Room';
+    const BUILD = 'Christmas Test 6 — Full-height Cozy Room';
     // Site-wide seasonal decoration, independent of the Analyzer's render
     // cycle and Dark Reader stylesheet lifecycle. Never touch timesheet data.
     const isWinterSnowSeason = (date = new Date()) => [11,0,1].includes(date.getMonth());
@@ -20,7 +20,10 @@
     const isTimeTrackingPage = () => [...document.querySelectorAll(
         '[id^="timesheet-day-"], .tt_day_container'
     )].some(day => day.getClientRects().length > 0);
-    const treeActive = () => isSnowfallEnabled() && isTimeTrackingPage();
+    // The tree is a Christmas-only feature, unlike the winter snowfall.
+    const isChristmasTreeSeason = (date = new Date()) =>
+        date.getMonth() === 11 && date.getDate() >= 14 && date.getDate() <= 31;
+    const treeActive = () => isSnowfallEnabled() && isChristmasTreeSeason() && isTimeTrackingPage();
     const syncSnowfall = () => {
         const id = 'ep-site-snowfall';
         let host = document.getElementById(id);
@@ -147,16 +150,20 @@
         style.textContent=`
             #ep-christmas-overview{
                 display:grid;grid-template-columns:clamp(136px,calc(13% + 24px),204px) minmax(0,1fr);
-                gap:12px;align-items:center;width:100%;min-width:0;box-sizing:border-box;
+                gap:10px;align-items:stretch;width:100%;min-width:0;box-sizing:border-box;
                 container:ep-christmas-layout / inline-size;
             }
             #ep-christmas-overview > #ep13{width:100%;min-width:0;box-sizing:border-box;
+                padding-left:0!important;
                 container:ep-christmas-content / inline-size;}
-            #ep-christmas-overview > #ep-christmas-tree{min-width:0;width:100%;align-self:center;}
-            #ep-christmas-overview:has(> #ep13.ep-mini-mode){grid-template-columns:128px minmax(0,1fr);}
+            #ep-christmas-overview > #ep-christmas-tree{min-width:0;width:100%;align-self:stretch;}
+            /* Safety fallback until the wrapper is removed by the mount hook. */
+            #ep-christmas-overview:has(> #ep13.ep-mini-mode){grid-template-columns:minmax(0,1fr);}
+            #ep-christmas-overview:has(> #ep13.ep-mini-mode) > #ep-christmas-tree{display:none!important;}
+            #ep-christmas-overview > #ep13.ep-mini-mode{grid-column:1 / -1;padding-left:12px!important;}
             @container ep-christmas-layout (max-width:820px){
                 #ep-christmas-overview > #ep-christmas-tree{display:none!important;}
-                #ep-christmas-overview > #ep13{grid-column:1 / -1;}
+                #ep-christmas-overview > #ep13{grid-column:1 / -1;padding-left:24px!important;}
             }
             @container ep-christmas-content (max-width:1160px){
                 #ep-christmas-overview #ep13 .ep-outlook-strip,
@@ -290,22 +297,26 @@
             const shadow=host.attachShadow({mode:'closed'});
             const style=document.createElement('style');
             style.textContent=`
-                :host{display:block;position:relative!important;min-width:0;width:100%;
+                :host{display:flex;position:relative!important;min-width:0;width:100%;
                     background:transparent!important;filter:none!important;
-                    pointer-events:none!important;margin:0!important;padding:0 0 0 24px!important;border:0!important;
+                    pointer-events:none!important;margin:0!important;padding:7px 0 24px 24px!important;border:0!important;
                     box-sizing:border-box;
                     font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#eef6f1;}
-                .scene{position:relative;width:100%;max-width:180px;margin:auto;
+                .scene{position:relative;display:flex;flex-direction:column;flex:1 1 auto;
+                    width:100%;max-width:180px;margin:0 0 0 auto;
                     box-sizing:border-box;pointer-events:none;user-select:none;
-                    border:1px solid #a17d5a;border-radius:13px;
-                    background:linear-gradient(180deg,#654630,#523326);
+                    border:1px solid #a17d5a;border-radius:11px;
+                    background:repeating-linear-gradient(90deg,transparent 0 19px,#34201929 19px 20px),
+                        linear-gradient(155deg,#544034,#81604a 48%,#493125);
                     box-shadow:0 6px 16px #281a1b24,inset 0 0 0 1px #e6c6a324;
                     padding:0 0 9px;}
-                .room-stage{position:relative;aspect-ratio:180/236;overflow:hidden;
-                    border-radius:12px 12px 0 0;}
-                .room-art{position:absolute;inset:0;width:100%;height:100%;display:block;}
+                .room-stage{position:relative;flex:1 1 auto;min-height:0;aspect-ratio:180/236;
+                    overflow:hidden;border-radius:10px 10px 0 0;
+                    background:radial-gradient(ellipse at 70% 22%,#edbb6b30,transparent 58%);}
+                .room-art{position:absolute;left:0;bottom:0;width:100%;height:auto;display:block;}
                 .tree-art{position:absolute;left:0;bottom:2%;display:block;width:77%;
                     height:auto;overflow:visible;filter:drop-shadow(2px 3px 4px rgba(10,25,18,.45));}
+                .gifts{flex-shrink:0;}
                 .hearth-glow{animation:ep-hearth-glow 2.4s ease-in-out infinite;}
                 .hearth-flames{transform-box:fill-box;transform-origin:center bottom;
                     animation:ep-hearth-flame 1.65s ease-in-out infinite;}
@@ -406,7 +417,7 @@
     // Return the stable mount node to renderUI, so subsequent analytics
     // refreshes do not detach the overview from its Christmas column.
     const getOverviewMount = overview => {
-        if(!treeActive()){
+        if(!treeActive() || overview.classList.contains('ep-mini-mode')){
             if(overviewLayout) removeTree();
             return overview;
         }
