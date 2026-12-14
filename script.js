@@ -1,20 +1,17 @@
 // ==UserScript==
 // @name         eDays Analyzer Pro
 // @namespace    http://tampermonkey.net/
-// @version      31.4.10
-// @description  Compact, live eDays timesheet dashboard: Today work/finish/break tracking, office attendance targets, buffer & outlook, rota progress, and Office Planner. Includes native toolbar integration, minimized view, and dark mode.
+// @version      31.5
+// @description  Compact, live eDays timesheet dashboard: Today work/finish/break tracking, office attendance targets, buffer & outlook, rota progress, and Office Planner. Includes native toolbar integration, minimized view, dark mode, and seasonal Christmas effects.
 // @match        https://*.e-days.com/*
-// @updateURL    https://raw.githubusercontent.com/blankode/edays-percentages-overview/christmas-effects-testing/script.js
-// @downloadURL  https://raw.githubusercontent.com/blankode/edays-percentages-overview/christmas-effects-testing/script.js
+// @updateURL    https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
+// @downloadURL  https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
 // @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/theme.js?release=20.4-theme-split-1
 // @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/e279d31c077ff7e32b9c672ac200df08a431ae19/christmas_effects.js
 // @run-at       document-start
 // ==/UserScript==
 
-// Testing v31.4.10: Center the greeting on the upper wall, remove the separate background tint, and prevent pointer-opened gifts from retaining focus styling after dialog close.
-// Testing v31.4.9: Pin Christmas Test 9 and enable updates from the testing branch only.
-
-// Maintenance (version unchanged): Extract seasonal decoration into christmas_effects.js. The released dependency is pinned; experimental effects are tested separately before a version bump.
+// Changelog v31.5: Promote the approved Christmas scene to production: expanded Time Tracking only, December 14–31; responsive cabin beside the overview, animated multicolor lights, fireplace and window snowfall, centered shimmering greeting, five illustrated 3D presents with reflection dialogs, pointer-focus cleanup on close and isolated sticky-header stacking. Preserve site-wide winter snowfall, minimized mode, reduced-motion support, light/dark theme and existing timesheet calculations. Load the verified Christmas module by immutable commit; production updates come from main.
 // Changelog v31.4: Strengthen the site-wide snowfall with 88 larger/brighter flakes, visible icy outlines in light mode, and a 32-flake mobile cap. Mount a fixed viewport overlay directly under the document root, above application stacking contexts, and use a closed shadow root so the bundled Dark Reader cannot recolor the flakes. Keep seasonal preference, click-through, hidden-tab and reduced-motion behavior.
 // Changelog v31.3: Add a site-wide, non-interactive winter snowfall overlay using lightweight CSS-only animation in an isolated shadow root. Enabled by default during December–February, with a persistent Snowfall checkbox in Analyzer Settings, reduced-motion support, fewer flakes on small screens, and no animation in hidden tabs. No changes to timesheet arithmetic or existing progress bars.
 // Changelog v31.2: Share the chronological Today progress renderer between expanded and minimized modes, including seamless blue/yellow segments, pause-colored comet and timeline tooltip. Reserve half the visual track in distinct grey for a half-day absence (AM left, PM right; unspecified half displayed on the right without claiming a time). Progress fills only the working half. Existing work targets, buffer and rota arithmetic remain unchanged.
