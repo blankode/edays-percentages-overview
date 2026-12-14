@@ -1,16 +1,17 @@
 // ==UserScript==
 // @name         eDays Analyzer Pro
 // @namespace    http://tampermonkey.net/
-// @version      31.4.9
+// @version      31.4.10
 // @description  Compact, live eDays timesheet dashboard: Today work/finish/break tracking, office attendance targets, buffer & outlook, rota progress, and Office Planner. Includes native toolbar integration, minimized view, and dark mode.
 // @match        https://*.e-days.com/*
 // @updateURL    https://raw.githubusercontent.com/blankode/edays-percentages-overview/christmas-effects-testing/script.js
 // @downloadURL  https://raw.githubusercontent.com/blankode/edays-percentages-overview/christmas-effects-testing/script.js
 // @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/theme.js?release=20.4-theme-split-1
-// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/dc7b1cbf6309961600286fe7f80db2d937ea5bc6/christmas_effects.js
+// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/e279d31c077ff7e32b9c672ac200df08a431ae19/christmas_effects.js
 // @run-at       document-start
 // ==/UserScript==
 
+// Testing v31.4.10: Center the greeting on the upper wall, remove the separate background tint, and prevent pointer-opened gifts from retaining focus styling after dialog close.
 // Testing v31.4.9: Pin Christmas Test 9 and enable updates from the testing branch only.
 
 // Maintenance (version unchanged): Extract seasonal decoration into christmas_effects.js. The released dependency is pinned; experimental effects are tested separately before a version bump.
