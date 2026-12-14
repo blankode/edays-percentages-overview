@@ -7,9 +7,11 @@
 // @updateURL    https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
 // @downloadURL  https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
 // @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/theme.js?release=20.4-theme-split-1
+// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/a552d105105776c805061b520ea713e066e2417f/christmas_effects.js
 // @run-at       document-start
 // ==/UserScript==
 
+// Maintenance (version unchanged): Extract seasonal decoration into christmas_effects.js. The released dependency is pinned; experimental effects are tested separately before a version bump.
 // Changelog v31.4: Strengthen the site-wide snowfall with 88 larger/brighter flakes, visible icy outlines in light mode, and a 32-flake mobile cap. Mount a fixed viewport overlay directly under the document root, above application stacking contexts, and use a closed shadow root so the bundled Dark Reader cannot recolor the flakes. Keep seasonal preference, click-through, hidden-tab and reduced-motion behavior.
 // Changelog v31.3: Add a site-wide, non-interactive winter snowfall overlay using lightweight CSS-only animation in an isolated shadow root. Enabled by default during December–February, with a persistent Snowfall checkbox in Analyzer Settings, reduced-motion support, fewer flakes on small screens, and no animation in hidden tabs. No changes to timesheet arithmetic or existing progress bars.
 // Changelog v31.2: Share the chronological Today progress renderer between expanded and minimized modes, including seamless blue/yellow segments, pause-colored comet and timeline tooltip. Reserve half the visual track in distinct grey for a half-day absence (AM left, PM right; unspecified half displayed on the right without claiming a time). Progress fills only the working half. Existing work targets, buffer and rota arithmetic remain unchanged.
@@ -75,6 +77,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
 /* Imported site theme: Dark Reader, palettes, and light/dark controls.
      * The theme module initializes with Analyzer callbacks at boot.
      */
+    const ChristmasEffects = globalThis.EPChristmasEffects;
     const SiteTheme = globalThis.EPTheme;
     if (!SiteTheme) throw new Error('[eDays Analyzer Pro] Theme dependency failed to load');
     const getTheme = () => SiteTheme.getTheme();
@@ -91,84 +94,6 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
         PLANNER_OPEN: 'ep-planner-open',
         OFF_TARGET: 'ep-office-target',
         MANDATORY_BREAK: 'ep-mandatory-break',
-        SNOWFALL: 'ep-snowfall',
-    };
-
-    // Site-wide seasonal decoration, independent of the Analyzer's render
-    // cycle and Dark Reader stylesheet lifecycle. Never touch timesheet data.
-    const isWinterSnowSeason = (date = new Date()) => [11,0,1].includes(date.getMonth());
-    const isSnowfallEnabled = () => {
-        const saved = localStorage.getItem(LS.SNOWFALL);
-        return saved === null ? isWinterSnowSeason() : saved === 'true';
-    };
-    const syncSnowfall = () => {
-        const id = 'ep-site-snowfall';
-        let host = document.getElementById(id);
-        if (!isSnowfallEnabled()) {
-            host?.remove();
-            return;
-        }
-        if (!document.documentElement || !document.body) return;
-        if (!host) {
-            host = document.createElement('div');
-            host.id = id;
-            host.setAttribute('aria-hidden','true');
-            host.setAttribute('inert','');
-            // Dark Reader traverses accessible (open) shadow roots. A closed
-            // root keeps the snow's own colors and animation styles intact.
-            const shadow = host.attachShadow({mode:'closed'});
-            const style = document.createElement('style');
-            style.textContent = `
-                :host{position:fixed!important;inset:0!important;
-                    width:100vw!important;height:100vh!important;height:100dvh!important;
-                    margin:0!important;padding:0!important;border:0!important;
-                    z-index:2147483646!important;display:block;
-                    background:transparent!important;filter:none!important;
-                    overflow:hidden;pointer-events:none!important;contain:strict;}
-                :host([hidden]){display:none!important;}
-                .flake{position:absolute;top:-14px;left:var(--x);width:var(--size);
-                    height:var(--size);border-radius:50%;pointer-events:none;
-                    background:radial-gradient(circle at 38% 35%,#fff 0%,#fff 44%,#e0f2ff 78%,#c7e4f9 100%);
-                    box-shadow:0 0 1px 0.6px rgba(105,144,177,.72),0 0 4px rgba(225,243,255,.48);
-                    opacity:var(--alpha);
-                    animation:ep-snow-fall var(--duration) linear var(--delay) infinite;}
-                @keyframes ep-snow-fall{
-                    0%{transform:translate3d(0,0,0);}
-                    25%{transform:translate3d(var(--drift),25vh,0);}
-                    50%{transform:translate3d(0,50vh,0);}
-                    75%{transform:translate3d(calc(var(--drift) * -1),75vh,0);}
-                    100%{transform:translate3d(0,calc(100vh + 24px),0);}
-                }
-                :host([hidden]) .flake{animation-play-state:paused;}
-                @media(max-width:700px){.flake:nth-of-type(n+33){display:none;animation:none;}}
-                @media(prefers-reduced-motion:reduce){
-                    :host{display:none!important;}
-                    .flake{animation:none!important;}
-                }
-            `;
-            shadow.appendChild(style);
-            // Stable set of flakes. No JS animation loop or DOM updates per frame.
-            for(let i=0;i<88;i++){
-                const flake=document.createElement('span');
-                flake.className='flake';
-                flake.style.setProperty('--x',((i*37.13+7)%100).toFixed(2)+'%');
-                flake.style.setProperty('--size',(3+(i*7%9)*.65).toFixed(1)+'px');
-                flake.style.setProperty('--alpha',(0.55+(i*3%7)*.065).toFixed(2));
-                flake.style.setProperty('--drift',((i%2===0?1:-1)*(12+i*11%38))+'px');
-                const duration=9+(i*7%13);
-                flake.style.setProperty('--duration',duration+'s');
-                flake.style.setProperty('--delay',(-duration*((i*0.61803398875)%1)).toFixed(2)+'s');
-                shadow.appendChild(flake);
-            }
-            host.hidden=document.hidden;
-            // Outside the app and body stacking/scroll containers: the
-            // fixed layer spans the viewport even in nested scrolling pages.
-            document.documentElement.appendChild(host);
-        } else {
-            if(host.parentNode!==document.documentElement)
-                document.documentElement.appendChild(host);
-            host.hidden=document.hidden;
-        }
     };
 
     let miniMode = localStorage.getItem(LS.MINI_MODE) === 'true';
@@ -2692,7 +2617,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
 
                     <div class="ep-settings-field">
                         <label class="ep-settings-label" for="ep-setting-snowfall" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-                            <input id="ep-setting-snowfall" type="checkbox" style="accent-color:#3b82f6;" ${isSnowfallEnabled()?'checked':''}>
+                            <input id="ep-setting-snowfall" type="checkbox" style="accent-color:#3b82f6;" ${ChristmasEffects?.isSnowfallEnabled()?'checked':''}>
                             Snowfall effect
                         </label>
                         <div class="ep-settings-help">Gentle snow across e-Days. On by default in December–February; respects reduced-motion preferences.</div>
@@ -2724,7 +2649,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
 
         const applyAndClose = () => {
             closeSettingsModal();
-            syncSnowfall();
+            ChristmasEffects?.syncSnowfall();
             renderUI();
         };
 
@@ -2749,15 +2674,14 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             mandatoryBreakMinutes = Math.round(nextBreak);
             localStorage.setItem(LS.OFF_TARGET, String(offTarget));
             localStorage.setItem(LS.MANDATORY_BREAK, String(mandatoryBreakMinutes));
-            if (snowfallInput.checked !== isSnowfallEnabled())
-                localStorage.setItem(LS.SNOWFALL, String(snowfallInput.checked));
+            ChristmasEffects?.setSnowfallEnabled(snowfallInput.checked);
             applyAndClose();
         });
 
         overlay.querySelector('#ep-settings-reset').addEventListener('click', () => {
             localStorage.removeItem(LS.OFF_TARGET);
             localStorage.removeItem(LS.MANDATORY_BREAK);
-            localStorage.removeItem(LS.SNOWFALL);
+            ChristmasEffects?.resetSnowfall();
             offTarget = DEFAULT_OFF_TARGET;
             mandatoryBreakMinutes = DEFAULT_MANDATORY_BREAK_MINUTES;
             applyAndClose();
@@ -4318,11 +4242,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
         }
 
         initSiteEnhancements();
-        syncSnowfall();
-        document.addEventListener('visibilitychange',syncSnowfall);
-        window.addEventListener('storage',event=>{
-            if(event.key===LS.SNOWFALL || event.key===null) syncSnowfall();
-        });
+        ChristmasEffects?.init();
         const tick = setInterval(
             () => {
                 if ((document.querySelector('.tt_day_container') && document.querySelector('.desktop_summary'))
