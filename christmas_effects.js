@@ -213,6 +213,75 @@
         treeDialog=null;
         document.getElementById('ep-christmas-overview-style')?.remove();
     };
+
+    // A compact, illustrated cabin behind the tree. All decoration is local
+    // SVG/CSS, isolated in the same closed shadow root; no external assets.
+    const roomArt = () => `<svg class="room-art" viewBox="0 0 180 236" aria-hidden="true" focusable="false">
+        <defs>
+            <linearGradient id="room-wall" x1="0" x2="1" y1="0" y2="1">
+                <stop stop-color="#544034"/><stop offset=".52" stop-color="#81604a"/><stop offset="1" stop-color="#493125"/>
+            </linearGradient>
+            <linearGradient id="room-floor" x1="0" y1="0" x2="0" y2="1">
+                <stop stop-color="#946849"/><stop offset="1" stop-color="#4f3026"/>
+            </linearGradient>
+            <linearGradient id="room-window" x1="0" y1="0" x2="0" y2="1">
+                <stop stop-color="#192f4c"/><stop offset="1" stop-color="#628ca9"/>
+            </linearGradient>
+            <linearGradient id="room-stone" x1="0" x2="1" y1="0" y2="1">
+                <stop stop-color="#d9b795"/><stop offset=".45" stop-color="#b58a6a"/><stop offset="1" stop-color="#79503c"/>
+            </linearGradient>
+            <radialGradient id="room-glow">
+                <stop stop-color="#ffc16d" stop-opacity=".68"/><stop offset=".5" stop-color="#f6a14a" stop-opacity=".24"/><stop offset="1" stop-color="#f59b46" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="room-flame" x1="0" y1="1" x2="0" y2="0">
+                <stop stop-color="#fff3ac"/><stop offset=".45" stop-color="#ffba48"/><stop offset="1" stop-color="#eb672d"/>
+            </linearGradient>
+            <clipPath id="room-window-clip"><rect x="14" y="23" width="48" height="65" rx="3"/></clipPath>
+        </defs>
+        <rect width="180" height="236" fill="url(#room-wall)"/>
+        <g opacity=".17" stroke="#291c18" stroke-width="1">
+            ${[20,40,60,80,100,120,140,160].map(x=>`<path d="M${x} 0 V183"/>`).join('')}
+        </g>
+        <rect x="0" y="0" width="180" height="9" fill="#36251f" opacity=".7"/>
+        <rect x="0" y="178" width="180" height="6" fill="#694531"/>
+        <rect y="184" width="180" height="52" fill="url(#room-floor)"/>
+        <path d="M0 198H180 M0 218H180 M20 184L0 236 M69 184L53 236 M119 184L136 236 M158 184L180 236" stroke="#402a20" stroke-width=".8" opacity=".48"/>
+        <ellipse cx="70" cy="219" rx="62" ry="15" fill="#772b31" opacity=".88"/>
+        <ellipse cx="70" cy="219" rx="54" ry="11" fill="none" stroke="#c89d68" stroke-width="1" opacity=".72"/>
+        <rect x="10" y="19" width="56" height="73" rx="4" fill="#432b21" stroke="#b48b69" stroke-width="2"/>
+        <rect x="14" y="23" width="48" height="65" rx="3" fill="url(#room-window)"/>
+        <g clip-path="url(#room-window-clip)">
+            <circle cx="49" cy="36" r="8" fill="#e2ecf4" opacity=".9"/>
+            <path d="M9 85L30 53 47 85Z M32 88L55 60 72 88Z" fill="#243f49"/>
+            <path d="M8 84Q35 75 68 84V94H8Z" fill="#c4dce8"/>
+            ${[[22,31],[38,45],[55,52],[20,59],[35,28],[58,69],[44,64]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1" fill="#edf8ff" opacity=".84"/>`).join('')}
+        </g>
+        <path d="M38 23V88 M14 55H62" stroke="#bd9b7f" stroke-width="2.5"/>
+        <path d="M8 92H68" stroke="#d3ad88" stroke-width="4" stroke-linecap="round"/>
+        <ellipse cx="146" cy="149" rx="59" ry="69" fill="url(#room-glow)" class="hearth-glow"/>
+        <rect x="110" y="76" width="59" height="112" rx="4" fill="#412c24" opacity=".33"/>
+        <rect x="106" y="81" width="60" height="108" rx="3" fill="url(#room-stone)"/>
+        <g stroke="#765343" opacity=".48" stroke-width=".7">
+            ${[94,107,120,133,146,159,172].map(y=>`<path d="M107 ${y}H165"/><path d="M${(y%2?124:143)} ${y-13}V${y}"/>`).join('')}
+        </g>
+        <rect x="102" y="79" width="68" height="7" rx="2" fill="#c49b71" stroke="#775239" stroke-width=".7"/>
+        <path d="M118 177V144Q118 124 136 124Q154 124 154 144V177Z" fill="#271c1a" stroke="#72503d" stroke-width="2"/>
+        <ellipse cx="136" cy="168" rx="22" ry="24" fill="url(#room-glow)" class="hearth-glow"/>
+        <g class="hearth-flames">
+            <path d="M124 170Q120 161 129 151Q129 159 135 151Q140 142 138 135Q152 149 148 161Q151 169 143 173Z" fill="#de672b"/>
+            <path d="M130 171Q126 164 134 155Q133 164 138 159Q142 154 140 149Q149 160 143 170Z" fill="url(#room-flame)"/>
+            <path d="M135 170Q134 165 139 161Q143 167 140 171Z" fill="#fff1b1"/>
+        </g>
+        <path d="M123 173L148 177 M126 177L150 171" stroke="#70412c" stroke-width="4.3" stroke-linecap="round"/>
+        <path d="M120 179H153" stroke="#ef9a4c" stroke-width="1" opacity=".74"/>
+        <rect x="102" y="187" width="68" height="5" rx="2" fill="#bb9371"/>
+        <path d="M105 87Q136 106 166 87" fill="none" stroke="#2b5b40" stroke-width="4" stroke-linecap="round"/>
+        <g fill="#eac66b"><circle cx="114" cy="91" r="1.8"/><circle cx="136" cy="97" r="1.8"/><circle cx="157" cy="91" r="1.8"/></g>
+        <path d="M148 87V101Q153 108 160 104L159 99H154V87Z" fill="#a83c42" stroke="#e5c4a0" stroke-width=".7"/>
+        <path d="M147 87H155" stroke="#f1dfbf" stroke-width="3" stroke-linecap="round"/>
+        <rect x="0" y="231" width="180" height="5" fill="#523326"/>
+    </svg>`;
+
     const createTree = () => {
             const host = document.createElement('div');
             host.id=treeId;
@@ -225,9 +294,22 @@
                     box-sizing:border-box;
                     font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#eef6f1;}
                 .scene{position:relative;width:100%;max-width:180px;margin:auto;
-                    pointer-events:none;user-select:none;}
-                .tree-art{display:block;width:100%;height:auto;overflow:visible;
-                    filter:drop-shadow(0 3px 4px rgba(12,48,31,.18));}
+                    box-sizing:border-box;pointer-events:none;user-select:none;
+                    border:1px solid #a17d5a;border-radius:13px;
+                    background:linear-gradient(180deg,#654630,#523326);
+                    box-shadow:0 6px 16px #281a1b24,inset 0 0 0 1px #e6c6a324;
+                    padding:0 0 9px;}
+                .room-stage{position:relative;aspect-ratio:180/236;overflow:hidden;
+                    border-radius:12px 12px 0 0;}
+                .room-art{position:absolute;inset:0;width:100%;height:100%;display:block;}
+                .tree-art{position:absolute;left:0;bottom:2%;display:block;width:77%;
+                    height:auto;overflow:visible;filter:drop-shadow(2px 3px 4px rgba(10,25,18,.45));}
+                .hearth-glow{animation:ep-hearth-glow 2.4s ease-in-out infinite;}
+                .hearth-flames{transform-box:fill-box;transform-origin:center bottom;
+                    animation:ep-hearth-flame 1.65s ease-in-out infinite;}
+                @keyframes ep-hearth-glow{0%,100%{opacity:.74;}50%{opacity:1;}}
+                @keyframes ep-hearth-flame{0%,100%{transform:scale(1,.93) skewX(-2deg);}
+                    45%{transform:scale(.94,1.08) skewX(3deg);}70%{transform:scale(1.02,.98) skewX(-1deg);}}
                 .bulb{filter:drop-shadow(0 0 3px var(--bulb-glow));
                     animation:ep-tree-twinkle 2.8s ease-in-out infinite;
                     animation-delay:var(--bulb-delay);}
@@ -235,7 +317,7 @@
                 @keyframes ep-tree-twinkle{0%,100%{opacity:.55;}50%{opacity:1;}}
                 @keyframes ep-tree-star{0%,100%{opacity:.88;}50%{opacity:1;}}
                 .gifts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));
-                    gap:4px;align-items:end;margin:-6px 0 0;position:relative;}
+                    gap:4px;align-items:end;margin:-7px 7px 0;position:relative;z-index:2;}
                 .gift{grid-column:span 2;position:relative;display:block;width:100%;height:clamp(23px,3vw,43px);
                     box-sizing:border-box;cursor:pointer;pointer-events:auto;
                     border:1px solid rgba(255,255,255,.26);border-radius:3px;
@@ -272,12 +354,12 @@
                 .done{display:block;width:100%;margin-top:22px;border:0;background:#246045;color:#fff;
                     padding:10px 14px;border-radius:8px;font:inherit;font-weight:650;font-size:13px;cursor:pointer;}
                 .close:focus-visible,.done:focus-visible{outline:2px solid #bc8e3b;outline-offset:2px;}
-                @media(prefers-reduced-motion:reduce){.bulb,.star{animation:none;}.gift{transition:none;}}
+                @media(prefers-reduced-motion:reduce){.bulb,.star,.hearth-glow,.hearth-flames{animation:none;}.gift{transition:none;}}
             `;
             shadow.appendChild(style);
             const scene=document.createElement('div');
             scene.className='scene';
-            scene.innerHTML=treeArt()+'<div class="gifts" role="group" aria-label="Christmas presents"></div>';
+            scene.innerHTML='<div class="room-stage">'+roomArt()+treeArt()+'</div><div class="gifts" role="group" aria-label="Christmas presents"></div>';
             const gifts=scene.querySelector('.gifts');
             const dialog=document.createElement('dialog');
             dialog.setAttribute('aria-labelledby','ep-reflection-title');
