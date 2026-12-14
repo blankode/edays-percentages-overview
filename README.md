@@ -15,7 +15,7 @@
 
 **A compact, live eDays timesheet dashboard for tracking today's working time, finish estimates, mandatory breaks, office attendance, buffer, rota progress, and office planning — with an integrated toolbar, minimized view, and dark mode.**
 
-[![Version](https://img.shields.io/badge/version-30.3-6366f1?style=flat-square&labelColor=0f0f0f)](https://github.com/blankode/edays-percentages-overview)
+[![Version](https://img.shields.io/badge/version-31.5-6366f1?style=flat-square&labelColor=0f0f0f)](https://github.com/blankode/edays-percentages-overview)
 [![Platform](https://img.shields.io/badge/platform-Tampermonkey-f59e0b?style=flat-square&labelColor=0f0f0f)](https://www.tampermonkey.net/)
 [![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square&labelColor=0f0f0f)](LICENSE)
 [![Site](https://img.shields.io/badge/works%20on-e--days.com-3b82f6?style=flat-square&labelColor=0f0f0f)](https://e-days.com)
@@ -75,10 +75,10 @@ Minimized now uses the same visual language as the expanded layout, with smaller
 Click the Tampermonkey icon in your browser toolbar → **Create a new script**
 
 **2. Paste the main script**
-Replace the default contents with [`script.js`](https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js). It automatically loads [`theme.js`](https://github.com/blankode/edays-percentages-overview/blob/main/theme.js) using Tampermonkey's `@require` directive; you do **not** need a second userscript or to paste `theme.js` manually. Ensure the required GitHub resource is permitted to load.
+Replace the default contents with [`script.js`](https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js). It automatically loads [`theme.js`](https://github.com/blankode/edays-percentages-overview/blob/main/theme.js) and [`christmas_effects.js`](https://github.com/blankode/edays-percentages-overview/blob/main/christmas_effects.js) using Tampermonkey's `@require` directives. Install only `script.js`; no second userscript or manual module installation is needed. Ensure the required GitHub resources are permitted to load.
 
 **3. Save**
-`Ctrl + S` — the script is now active. On first installation, Tampermonkey must download its `@require` dependency.
+`Ctrl + S` — the script is now active. On first installation, Tampermonkey must download its `@require` dependencies.
 
 **4. Navigate to eDays**
 Go to your timesheet at `*.e-days.com` — on Vue 3 the dashboard will appear automatically below the Timesheet toolbar
@@ -87,30 +87,32 @@ Go to your timesheet at `*.e-days.com` — on Vue 3 the dashboard will appear au
 
 ## ⧉ File Structure (introduced in v20.4)
 
-The userscript remains split into two maintained source files. The modular structure was introduced in **20.4**; the current userscript version is **30.3**:
+The userscript uses three maintained source files. The theme split was introduced in **20.4** and seasonal effects were extracted in **31.4**. The current production version is **31.5**:
 
 | File | Responsibility |
 |---|---|
 | [`script.js`](https://github.com/blankode/edays-percentages-overview/blob/main/script.js) | Analyzer logic: timesheet parsing, activity/office metrics, Today, buffer, planning, UI, navigation, and Analyzer-specific CSS. |
 | [`theme.js`](https://github.com/blankode/edays-percentages-overview/blob/main/theme.js) | Vendored Dark Reader engine (MIT license preserved), early dark-mode anti-flash bootstrap, color palettes, site-wide styling, and Dark/Light toggle. |
+| [`christmas_effects.js`](https://github.com/blankode/edays-percentages-overview/blob/main/christmas_effects.js) | Site-wide winter snowfall, seasonal cabin, animated tree and greeting, interactive presents, and responsive seasonal layout. |
 
-`script.js` loads the theme first via the userscript metadata:
+`script.js` loads the theme first and then the verified seasonal module via the userscript metadata:
 
 ```javascript
 // @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/theme.js?release=20.4-theme-split-1
+// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/e279d31c077ff7e32b9c672ac200df08a431ae19/christmas_effects.js
 ```
 
-The theme exposes a small `EPTheme` API so the Analyzer does not need to embed or maintain Dark Reader code. The modular split reduced the original main script from **13,447 to 3,349 lines** in v20.4; after the v20.8 dashboard restructuring, `script.js` contains approximately **3,600 lines**. The versioned query suffix also distinguishes this dependency URL from older cached resources; when changing `theme.js` again, update that suffix in `script.js` so Tampermonkey fetches the new dependency.
+The theme exposes the `EPTheme` API; seasonal effects expose `EPChristmasEffects`. The theme URL retains its established cache-busting revision because its code is unchanged. The Christmas module is pinned to the exact approved Git commit so development on `christmas-effects-testing` cannot silently change production. When releasing a new seasonal module, update its pinned commit and bump the main userscript version.
 
-**Updating to 30.3:** Tampermonkey can detect the new main-script version normally. If automatic updating is delayed, open the latest [raw `script.js`](https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js) and reinstall it. Only `script.js` needs installation — `theme.js` is downloaded through `@require`.
+**Updating to 31.5:** Production users can update normally in Tampermonkey. If automatic updating is delayed, open the latest [raw `script.js`](https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js) and replace the installed script. If you previously installed the testing branch, replace it once with the production script to restore both update URLs to `main`. Both dependencies are loaded automatically.
 
-**Note:** `@run-at document-start` is preserved, but loading an external `@require` may postpone first execution while the dependency downloads; the anti-flash bootstrap cannot be guaranteed on a cold first install.
+**Note:** `@run-at document-start` is preserved, but loading external `@require` dependencies may postpone first execution while the dependency downloads; the anti-flash bootstrap cannot be guaranteed on a cold first install.
 
 <br/>
 
 ## ⚙ Configuration
 
-Use **Settings** in the right-side Timesheet actions to configure the office attendance target (**60%** by default). The **Mandatory break** setting is available on both Vue 3 and legacy Timesheet (30 minutes by default, 0–480 minutes). It affects the remaining break allowance in Today projections, not the monthly net-work buffer. Settings are stored in browser LocalStorage.
+Use **Settings** in the right-side Timesheet actions to configure the office attendance target (**60%** by default). The **Mandatory break** setting is available on both Vue 3 and legacy Timesheet (30 minutes by default, 0–480 minutes). It affects the remaining break allowance in Today projections, not the monthly net-work buffer. The **Christmas effects** checkbox controls the seasonal decorations and displays the loaded module build. Settings are stored in browser LocalStorage.
 
 <br/>
 
@@ -122,9 +124,10 @@ The script includes auto-update headers pointing to the raw GitHub file:
 // @updateURL  https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
 // @downloadURL  https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
 // @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/theme.js?release=20.4-theme-split-1
+// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/e279d31c077ff7e32b9c672ac200df08a431ae19/christmas_effects.js
 ```
 
-Tampermonkey detects version bumps such as **30.2 → 30.3** and can prompt you to update. The separately required `theme.js` remains cached under its unchanged `@require` URL. To control how often Tampermonkey checks:
+Tampermonkey detects version bumps such as **31.4 → 31.5** and can prompt you to update. Both update and download URLs must point to `main/script.js` for production. The unchanged theme keeps its existing cache key; the Christmas module uses an immutable commit URL that changes on a new seasonal release. To control how often Tampermonkey checks:
 
 > **Tampermonkey Settings → Updates → Script Update Interval** → set to `Every 12 hours`
 
@@ -136,13 +139,23 @@ The userscript now provides a persistent **Dark mode / Light mode** control besi
 
 <br/>
 
+## ❄ Seasonal Christmas Effects
+
+- **Winter snowfall:** Site-wide, click-through snowfall enabled by default during December–February; the saved Christmas effects preference can override that default.
+- **Christmas cabin:** Visible only on the expanded Time Tracking overview from December 14 through December 31 (local date), with sufficient layout width. Hidden in minimized mode and on narrow layouts.
+- **Animated scene:** Cozy wooden cabin with fireplace, snowfall behind the window, multicolor twinkling tree lights and a centered golden shimmering Merry Christmas greeting.
+- **Interactive presents:** Five shaded 3D-style gifts under the tree open year-end reflections. Dismiss with Escape, close controls or the backdrop; mouse-opened gifts no longer retain a focus outline. Keyboard focus remains accessible.
+- **Isolation:** Closed shadow roots protect decoration colors from Dark Reader; gifts stay below the sticky Timesheet header. Reduced-motion preferences are respected. Decorations do not affect timesheet calculations.
+
+<br/>
+
 ## ◻ How Days Are Counted
 
 | Chip | Logic |
 |---|---|
 | **Workable / Rota shifts** | Normal schedule: eligible weekdays, excluding full-day absences and holidays. When weekend work is recorded, label changes to **Rota shifts**, calculated as the official monthly **net rota ÷ 8h**, i.e. contracted 8-hour shift equivalents, not all potentially available calendar days (144h = 18 shifts). |
 | **So Far** | `Workable/Rota shifts − Days Left` (8h-equivalent progress for flexible rota) |
-| **Days Left** | Remaining official net rota hours divided by 8h, rounded to the nearest half-shift equivalent |
+| **Days Left** | Remaining official net rota hours divided by 8h, rounded up to a whole 8h-equivalent day |
 | **Worked** | Dates with logged hours up to Today, **including Saturday and Sunday**; a shift in progress counts as started, but its incomplete balance is not debited while clocked in. |
 
 **Real Rota** = Gross rota − absences − public holidays
@@ -182,7 +195,7 @@ The dashboard re-renders automatically via a **MutationObserver** watching the t
 | Edge | ✅ |
 | Safari | ✅ (with Tampermonkey) |
 
-Legacy timesheet layout support is retained. Version 30.3 continues to recognize the new v3 day-card layout with stable IDs such as `timesheet-day-2026-10-26`, separate hour/minute inputs, activity selectors, daily totals and editable breaks. The v3 monthly summary is now parsed directly from eDays for **Time recorded, Absences, Public holidays, Rota, and signed Difference**. Only when the official totals are not rendered yet will Analyzer display provisional estimates derived from visible day cards. Browser-specific and complete live-site end-to-end behavior have not yet been re-tested.
+Legacy timesheet layout support is retained. Version 31.5 continues to recognize the new v3 day-card layout with stable IDs such as `timesheet-day-2026-10-26`, separate hour/minute inputs, activity selectors, daily totals and editable breaks. The v3 monthly summary is now parsed directly from eDays for **Time recorded, Absences, Public holidays, Rota, and signed Difference**. Only when the official totals are not rendered yet will Analyzer display provisional estimates derived from visible day cards. Browser-specific and complete live-site end-to-end behavior have not yet been re-tested.
 
 <br/>
 
@@ -190,6 +203,18 @@ Legacy timesheet layout support is retained. Version 30.3 continues to recognize
 
 | Version | Changes |
 |---|---|
+| **31.5** | **Christmas release:** Promote the approved seasonal module with the responsive cabin, centered glittering greeting, animated multicolor lights, window snowfall, fireplace, five 3D-style clickable presents, modal focus fix and sticky-header isolation. Tree visible December 14–31 on expanded Time Tracking only; site-wide winter snowfall, light/dark mode and existing calculations preserved. Production update URLs restored to main, with the verified seasonal dependency pinned. |
+| **31.4** | Strengthened snowfall with larger/brighter flakes, icy outlines, fixed viewport overlay and a mobile flake cap. Extracted the seasonal module into `christmas_effects.js`. |
+| **31.3** | Added site-wide winter snowfall, persistent preference, reduced-motion and hidden-tab support. |
+| **31.2** | Shared chronological Today progress across expanded/minimized layouts, with half-day absence track and timeline tooltip. |
+| **31.1** | Preserved pause segments immediately after clock-in without crediting unearned work. |
+| **31.0** | Rendered chronological work/pause intervals including overnight intervals. |
+| **30.9** | Distinguished credited mandatory breaks in yellow from work in blue on Today progress. |
+| **30.8** | Stabilized Include buffer toggle across redraws and avoided repeated Dark Reader initialization. |
+| **30.7** | Improved native Minimize/Expand visibility and To today/To home action placement and styling. |
+| **30.6** | Reordered native actions, rounded Days Left up, and improved absence/weekend colors. |
+| **30.5** | Consolidated flexible-rota activity and time metrics into a compact responsive strip. |
+| **30.4** | Hid office-dependent metrics and planner for automatically detected flexible rotas. |
 | **30.3** | **Flexible shift-based buffer:** Fixed the misleading +8h01m monthly-pace bank for weekend-working colleagues. Counts each date with worked net time as a shift (8h normal, 4h documented half-day), including weekends, and does not charge blank weekdays. Open current shifts do not consume bank until closed/complete. November 11 real-life sample: **8 completed shifts, 64h01 worked, +0h01 surplus**; starting shift nine does not subtract 8h prematurely. Changed flexible Workable to **Rota shifts** based on 144h monthly net rota = 18 contracted 8h equivalents; Days Left and month progress still use eDays official rota and totals. Updated expanded and Minimized captions; kept standard weekday mode, Today mandatory break behavior, weekend styling, light/dark themes, and other features. |
 | **30.2** | **Public-holiday buffer correction:** eDays renders `Public Holidays - Romania - Sfântul Andrei : Full Day` on 30 November 2026. The absence parser previously recognized only singular `holiday`, causing the flexible monthly rota to treat that day as an extra 8-hour scheduled slot and incorrectly show **+10h55m**. Holiday detection now recognizes both `holiday` and `holidays`, bringing the November 10 example back to **+8h06m** month-to-date buffer with the official **144h net rota** across **18 actual rota days**. Verified against the supplied November day totals and live Today reading; no changes to other time, break, UI or theme behavior. |
 | **30.1** | **Flexible rota / weekend support:** When weekend work is recorded, Buffer & Outlook includes Saturday/Sunday hours and reconciles them against the elapsed weekday share of the authoritative monthly net rota (including unlogged past weekdays), so weekend substitutions are not falsely counted as surplus. Ordinary schedules retain the prior buffer behavior when no weekend work is present. Weekend work counts as a worked day; possible weekend dates are counted as workable in detected flexible mode. Added subtle weekend-only **header and footer** backgrounds to native Vue 3 timesheet cards, with separate light/dark colors; no tint on the day body or activity rows. The buffer caption identifies monthly rota pace in flexible mode. Other Today calculations, dashboard controls and themes are preserved. |
