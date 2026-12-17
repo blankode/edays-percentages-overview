@@ -1,16 +1,17 @@
 // ==UserScript==
 // @name         eDays Analyzer Pro
 // @namespace    http://tampermonkey.net/
-// @version      31.5
+// @version      31.6
 // @description  Compact, live eDays timesheet dashboard: Today work/finish/break tracking, office attendance targets, buffer & outlook, rota progress, and Office Planner. Includes native toolbar integration, minimized view, dark mode, and seasonal Christmas effects.
 // @match        https://*.e-days.com/*
 // @updateURL    https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
 // @downloadURL  https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
 // @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/theme.js?release=20.4-theme-split-1
-// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/e279d31c077ff7e32b9c672ac200df08a431ae19/christmas_effects.js
+// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/4eee1d7f9cfa3013c81d6c3438e24af554ad80b8/christmas_effects.js
 // @run-at       document-start
 // ==/UserScript==
 
+// Changelog v31.6: Adapt to the December 17 Vue 3 Timesheet split: mount Analyzer and Christmas wrapper in the scrolling body before the month navigator, outside the sticky toolbar. Align both expanded and compact views to native day-card edges, recalculate spacing on resize, and derive To today / To home from the actual scroll root and visible header clearance. Preserve legacy layout, Christmas artwork, theme and time calculations.
 // Changelog v31.5: Promote the approved Christmas scene to production: expanded Time Tracking only, December 14–31; responsive cabin beside the overview, animated multicolor lights, fireplace and window snowfall, centered shimmering greeting, five illustrated 3D presents with reflection dialogs, pointer-focus cleanup on close and isolated sticky-header stacking. Preserve site-wide winter snowfall, minimized mode, reduced-motion support, light/dark theme and existing timesheet calculations. Load the verified Christmas module by immutable commit; production updates come from main.
 // Changelog v31.4: Strengthen the site-wide snowfall with 88 larger/brighter flakes, visible icy outlines in light mode, and a 32-flake mobile cap. Mount a fixed viewport overlay directly under the document root, above application stacking contexts, and use a closed shadow root so the bundled Dark Reader cannot recolor the flakes. Keep seasonal preference, click-through, hidden-tab and reduced-motion behavior.
 // Changelog v31.3: Add a site-wide, non-interactive winter snowfall overlay using lightweight CSS-only animation in an isolated shadow root. Enabled by default during December–February, with a persistent Snowfall checkbox in Analyzer Settings, reduced-motion support, fewer flakes on small screens, and no animation in hidden tabs. No changes to timesheet arithmetic or existing progress bars.
@@ -180,12 +181,13 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
     const getScrollParent = el => {
         let p = el.parentElement;
         while (p) {
+            if (p === document.scrollingElement || p === document.documentElement) return window;
             const {
                 overflowY
             } = getComputedStyle(p);
             // Do not select a nested overflow container that cannot scroll
             // vertically: that leaves scrollTop at 0 even as the page moves.
-            if (/(auto|scroll)/.test(overflowY) &&
+            if (/(auto|scroll|overlay)/.test(overflowY) &&
                 p.scrollHeight > p.clientHeight + 1) {
                 return p;
             }
@@ -193,9 +195,39 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
         }
         return window;
     };
+    const getV3Home = () => {
+        const panel = document.getElementById('ep13');
+        return panel?.closest('#ep-christmas-overview') || panel;
+    };
+    const getScrollViewportTop = root => root === window ? 0
+        : Math.max(0, root.getBoundingClientRect().top + root.clientTop);
+    // Account for actual pinned native bars, not a hardcoded viewport offset.
+    const getV3ScrollOffset = root => {
+        const origin = root === window ? 0 : root.getBoundingClientRect().top + root.clientTop;
+        let edge = getScrollViewportTop(root);
+        const header = findV3TimesheetHeader()?.header;
+        const candidates = new Set([document.getElementById('main_menu_bar'),
+            document.querySelector('.v3-title-bar'), header, header?.parentElement]);
+        const bars = [...candidates].filter(Boolean).map(el => ({
+            rect: el.getBoundingClientRect(), style: getComputedStyle(el)
+        })).filter(({rect,style}) => /^(sticky|fixed)$/.test(style.position) && rect.height > 0)
+          .sort((a,b) => a.rect.top-b.rect.top);
+        for (const {rect,style} of bars) {
+            const top = parseFloat(style.top);
+            if (rect.bottom > edge && rect.bottom < window.innerHeight &&
+                (rect.top <= edge + 12 || (Number.isFinite(top) && rect.top <= Math.max(edge,origin+top)+2)))
+                edge = rect.bottom;
+        }
+        return Math.max(8,edge-origin+8);
+    };
+    const scrollV3To = (element, root = getScrollParent(element)) => {
+        const metrics = getScrollMetrics(element,root);
+        root.scrollTo({top:Math.max(0,metrics.target-getV3ScrollOffset(root)),behavior:'smooth'});
+    };
     const jumpToToday = () => {
         const d = getTimesheetDays().find(isTodayDay);
         if (d) {
+                if (isV3Timesheet()) { scrollV3To(d); return; }
                 const sp = getScrollParent(d);
                 const offset = 80;
                 if (sp === window) {
@@ -216,6 +248,15 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
     const jumpToAnalyzer = () => {
         const el = document.getElementById('ep13');
         if (!el) return;
+        if (isV3Timesheet()) {
+            const home = getV3Home();
+            const homeRoot = getScrollParent(home);
+            const day = getTodayRow() || getTimesheetDays()[0];
+            const dayRoot = day && getScrollParent(day);
+            if (dayRoot && dayRoot !== homeRoot) dayRoot.scrollTo({top:0,behavior:'smooth'});
+            scrollV3To(home,homeRoot);
+            return;
+        }
         const sp = getScrollParent(el);
         const offset = 75;
         if (sp === window) {
@@ -261,6 +302,38 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
         if (!header) return null;
         const actions = [...header.children].find(el => el.matches('div[class*="_actions_"]'));
         return actions ? {view,header,actions,title} : null;
+    };
+    // The titlebar is now in a sticky sibling of the real Timesheet body.
+    // Find the day-containing branch structurally; never depend on a hash.
+    const findV3TimesheetBody = result => {
+        const day = result?.view.querySelector('[id^="timesheet-day-"]');
+        if (!day || !result.header) return null;
+        const named = day.closest('[class*="_timesheet_"]');
+        if (named && result.view.contains(named) && !named.contains(result.header)) return named;
+        // Fallback for a renamed body: locate the sibling branch holding days
+        // and the month selector, not the sticky titlebar or a single day card.
+        let branch = day.parentElement;
+        while (branch && result.view.contains(branch)) {
+            const parent = branch.parentElement;
+            if (parent?.contains(result.header) && !branch.contains(result.header)) return branch;
+            branch = parent;
+        }
+        return null;
+    };
+    const alignV3Overview = () => {
+        const mount = getV3Home();
+        if (!mount?.classList.contains('ep-v3-body-mounted') || !mount.isConnected) return;
+        const body = mount.parentElement;
+        const day = body?.querySelector('[id^="timesheet-day-"]');
+        if (!day) return;
+        const box = mount.getBoundingClientRect(), card = day.getBoundingClientRect();
+        if (box.width < 1 || card.width < 1) return;
+        const left = Math.max(0,Math.round(card.left-box.left));
+        const right = Math.max(0,Math.round(box.right-card.right));
+        // Measured padding accounts for native body padding without doubling it.
+        if (left+right >= box.width-80) return;
+        for (const [name,value] of [['--ep-v3-inset-left',left+'px'],['--ep-v3-inset-right',right+'px']])
+            if (mount.style.getPropertyValue(name) !== value) mount.style.setProperty(name,value);
     };
     const getTimesheetPeriods = dayEl => [...dayEl.querySelectorAll(PERIOD_SELECTOR)];
     const getActivityName = periodEl => periodEl.querySelector('.chosen-single span')?.textContent?.trim()
@@ -1945,6 +2018,23 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             #ep13.ep-mini-mode .ep-mini-tile{min-height:76px;}
         }
 
+        /* v31.6: the dashboard belongs to the scrolling body, not the sticky
+           titlebar. Apply native horizontal insets once, in both modes. */
+        #ep13.ep-v3-body-mounted,#ep-christmas-overview.ep-v3-body-mounted{
+            position:relative!important;z-index:0!important;box-sizing:border-box;
+            width:100%;min-width:0;max-width:100%;flex:0 0 auto;align-self:stretch;
+        }
+        #ep13.ep-v3-body-mounted{
+            padding-left:var(--ep-v3-inset-left,0px)!important;
+            padding-right:var(--ep-v3-inset-right,0px)!important;
+        }
+        #ep-christmas-overview.ep-v3-body-mounted{
+            padding-inline:var(--ep-v3-inset-left,0px) var(--ep-v3-inset-right,0px);
+            --ep-tree-inset:0px;
+        }
+        #ep-christmas-overview.ep-v3-body-mounted > #ep13{
+            padding-left:0!important;padding-right:0!important;
+        }
         /* v30.5: Flexible rota has ONE compact, full-width, Today-like analytics strip.
            Do not alter the regular three-card grid or any underlying calculations. */
         #ep13 .ep-grid.ep-flexible-grid{
@@ -3223,8 +3313,10 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
         // Timesheet toolbar, and before Vue's month navigator.
         const v3Header = isV3Timesheet() ? findV3TimesheetHeader() : null;
         if (isV3Timesheet() && !v3Header) return;
-        const mainPanel = document.getElementById('mainTimesheetPanel')
-            || v3Header?.header?.parentElement || getTimesheetDays()[0]?.parentElement;
+        const v3Body = v3Header ? findV3TimesheetBody(v3Header) : null;
+        if (v3Header && !v3Body) return;
+        const mainPanel = v3Body || document.getElementById('mainTimesheetPanel')
+            || getTimesheetDays()[0]?.parentElement;
         if (!mainPanel) return;
         let container = document.getElementById('ep13');
         if (!container) {
@@ -3237,12 +3329,12 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
         // the original full-width overview immediately, without a second render.
         container.classList.toggle('ep-mini-mode', miniMode);
         const overviewMount = ChristmasEffects?.getOverviewMount?.(container) || container;
-        if (v3Header) {
-            if (v3Header.header.nextElementSibling !== overviewMount)
-                v3Header.header.insertAdjacentElement('afterend',overviewMount);
-        } else if (overviewMount.parentElement !== mainPanel || overviewMount !== mainPanel.firstElementChild) {
+        container.classList.toggle('ep-v3-body-mounted',!!v3Body);
+        overviewMount.classList.toggle('ep-v3-body-mounted',!!v3Body);
+        if (overviewMount.parentElement !== mainPanel || overviewMount !== mainPanel.firstElementChild) {
             mainPanel.insertBefore(overviewMount,mainPanel.firstChild);
         }
+        if (v3Body) alignV3Overview();
         // Keep a hydrated GIF/iframe intact across the 30-second Analyzer redraw.
         const existingOfficeGif = container.querySelector('.ep-office-celebration .ep-office-gif-shell');
         if (!isSummaryReady()) {
@@ -3764,8 +3856,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
 
     const getTodayRow = () => getTimesheetDays().find(isTodayDay) || null;
 
-    const getScrollMetrics = element => {
-        const scrollParent = getScrollParent(element);
+    const getScrollMetrics = (element, scrollParent = getScrollParent(element)) => {
         if (scrollParent === window) {
             return {
                 scrollParent,
@@ -3777,21 +3868,25 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             scrollParent,
             current: scrollParent.scrollTop,
             target: element.getBoundingClientRect().top
-                - scrollParent.getBoundingClientRect().top
+                - scrollParent.getBoundingClientRect().top - scrollParent.clientTop
                 + scrollParent.scrollTop
         };
     };
 
     const getTimesheetNavState = () => {
         if (isV3Timesheet()) {
-            // A manual scroll below the header shows To home immediately, not
-            // only after reaching the Today row. Clicking To home returns to
-            // the same 75px anchor used by jumpToAnalyzer.
-            const home = document.getElementById('ep13');
-            const anchor = home || findV3TimesheetHeader()?.header;
-            if (!anchor) return 'today';
-            const metrics = getScrollMetrics(anchor);
-            return metrics.current > Math.max(0, metrics.target - 75) + 8
+            const home = getV3Home();
+            if (!home) return 'today';
+            const homeRoot = getScrollParent(home);
+            const day = getTodayRow() || getTimesheetDays()[0];
+            const dayRoot = day && getScrollParent(day);
+            // Handle an independently scrolling day list as well as a shared body.
+            if (dayRoot && dayRoot !== homeRoot) {
+                const current = dayRoot === window ? window.scrollY : dayRoot.scrollTop;
+                if (current > 8) return 'top';
+            }
+            const metrics = getScrollMetrics(home,homeRoot);
+            return metrics.current > Math.max(0,metrics.target-getV3ScrollOffset(homeRoot))+8
                 ? 'top' : 'today';
         }
         if (timesheetNavForcedTarget) return timesheetNavForcedTarget;
@@ -3906,7 +4001,7 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
             if (minimizeShell.style.display !== wantedDisplay)
                 minimizeShell.style.display = wantedDisplay;
         }
-        const target = getTodayRow() ? getTimesheetNavState() : 'today';
+        const target = isV3Timesheet() || getTodayRow() ? getTimesheetNavState() : 'today';
         const v3Button = document.getElementById('ep-v3-submit-nav');
         if (v3Button) {
             const label = getTimesheetNavLabel(target).replace(/^[↑↓]\s*/, '');
@@ -4155,10 +4250,13 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
         // The blue navigation action belongs immediately after Save month,
         // at the far right of the Timesheet action row.
         if (saveShell?.isConnected) anchor = saveShell;
-        const target=getTodayRow()?getTimesheetNavState():'today';
+        const target=getTimesheetNavState();
         action('ep-v3-submit-nav', getTimesheetNavLabel(target).replace(/^[↑↓]\s*/, ''),
             target === 'today' ? 'Jump to today' : 'Back to Analyzer',
             target === 'today' ? 'arrow_down' : 'arrow_up', btn => {
+            if (getTimesheetNavState() === 'top') {
+                jumpToAnalyzer();scheduleTimesheetNavUpdate();return;
+            }
             if (!getTodayRow()) {
                 const nativeToday=[...header.view.querySelectorAll('[class*="_today-button_"] button')]
                     .find(b=>(b.querySelector('.label')?.textContent||b.textContent||'').trim()==='Today'&&!b.disabled&&!b.classList.contains('disabled'));
@@ -4215,8 +4313,9 @@ const MAX_MANDATORY_BREAK_MINUTES = 480;     // Up to 8 hours (settings and eDay
                 { capture: true, passive: true });
             window.addEventListener('scroll', scheduleTimesheetNavUpdate,
                 { passive: true });
-            window.addEventListener('resize', scheduleTimesheetNavUpdate,
-                { passive: true });
+            window.addEventListener('resize', () => {
+                alignV3Overview();bindTimesheetNavScroll();scheduleTimesheetNavUpdate();
+            }, { passive: true });
             // A user-initiated scroll should also release the older
             // Timesheet's click-only override (without affecting the
             // programmatic smooth-scroll animation).
