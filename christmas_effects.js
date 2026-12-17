@@ -7,7 +7,7 @@
     'use strict';
     if(globalThis.EPChristmasEffects) return;
     const SNOWFALL_KEY = 'ep-snowfall';
-    const BUILD = 'Christmas Test 10 — Centered Greeting & Gift Focus Fix';
+    const BUILD = 'Christmas 31.6 — Scroll-body Layout Compatibility';
     // Site-wide seasonal decoration, independent of the Analyzer's render
     // cycle and Dark Reader stylesheet lifecycle. Never touch timesheet data.
     const isWinterSnowSeason = (date = new Date()) => [11,0,1].includes(date.getMonth());
@@ -334,7 +334,7 @@
                 :host{display:flex;position:relative!important;min-width:0;width:100%;
                     z-index:0!important;isolation:isolate!important;
                     background:transparent!important;filter:none!important;
-                    pointer-events:none!important;margin:0!important;padding:7px 0 24px 24px!important;border:0!important;
+                    pointer-events:none!important;margin:0!important;padding:7px 0 24px var(--ep-tree-inset,24px)!important;border:0!important;
                     box-sizing:border-box;
                     font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#eef6f1;}
                 .scene{position:relative;display:flex;flex-direction:column;flex:1 1 auto;
