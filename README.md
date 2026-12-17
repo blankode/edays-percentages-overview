@@ -15,7 +15,7 @@
 
 **A compact, live eDays timesheet dashboard for tracking today's working time, finish estimates, mandatory breaks, office attendance, buffer, rota progress, and office planning — with an integrated toolbar, minimized view, and dark mode.**
 
-[![Version](https://img.shields.io/badge/version-31.5-6366f1?style=flat-square&labelColor=0f0f0f)](https://github.com/blankode/edays-percentages-overview)
+[![Version](https://img.shields.io/badge/version-31.6-6366f1?style=flat-square&labelColor=0f0f0f)](https://github.com/blankode/edays-percentages-overview)
 [![Platform](https://img.shields.io/badge/platform-Tampermonkey-f59e0b?style=flat-square&labelColor=0f0f0f)](https://www.tampermonkey.net/)
 [![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square&labelColor=0f0f0f)](LICENSE)
 [![Site](https://img.shields.io/badge/works%20on-e--days.com-3b82f6?style=flat-square&labelColor=0f0f0f)](https://e-days.com)
@@ -51,7 +51,7 @@ Shows recorded hours against your real rota (gross rota minus absences and publi
 
 ## ⤢ Compact Dashboard
 
-On the previous eDays layout, the native **Minimize** button remains next to **Analyzer Settings** in the Time Tracking header. On the new Vue 3 layout, **the full Analyzer panel sits immediately below the native Timesheet toolbar**, before the month selector and day entries. **To today / To home**, **Settings**, and **Minimize / Expand** are placed after **Submit month** in the native right-side Timesheet action row, without duplicate controls in the Analyzer itself. The Theme switch remains beside eDays' Book time off action; controls are restored after Vue re-renders. Click it to replace the expanded analytics cards and Office Planner with a low-profile four-metric view:
+On the previous eDays layout, the native **Minimize** button remains next to **Analyzer Settings** in the Time Tracking header. On the new Vue 3 layout, **the full Analyzer panel sits inside the scrolling Timesheet body**, before the month selector and day entries, separate from the native sticky toolbar. Both expanded and minimized modes align to the native day-card edges without double padding. To today / To home follows the actual scroll position, including nested scrolling. **To today / To home**, **Settings**, and **Minimize / Expand** are placed after **Submit month** in the native right-side Timesheet action row, without duplicate controls in the Analyzer itself. The Theme switch remains beside eDays' Book time off action; controls are restored after Vue re-renders. Click it to replace the expanded analytics cards and Office Planner with a low-profile four-metric view:
 
 - **Today** — time worked against today's effective target, time remaining, optional leave-at estimate, and a compact **Include buffer** switch.
 - **Office Target** — percentage of the configured office target achieved, logged office time, and time still needed.
@@ -87,7 +87,7 @@ Go to your timesheet at `*.e-days.com` — on Vue 3 the dashboard will appear au
 
 ## ⧉ File Structure (introduced in v20.4)
 
-The userscript uses three maintained source files. The theme split was introduced in **20.4** and seasonal effects were extracted in **31.4**. The current production version is **31.5**:
+The userscript uses three maintained source files. The theme split was introduced in **20.4** and seasonal effects were extracted in **31.4**. The current production version is **31.6**:
 
 | File | Responsibility |
 |---|---|
@@ -99,12 +99,12 @@ The userscript uses three maintained source files. The theme split was introduce
 
 ```javascript
 // @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/theme.js?release=20.4-theme-split-1
-// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/e279d31c077ff7e32b9c672ac200df08a431ae19/christmas_effects.js
+// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/4eee1d7f9cfa3013c81d6c3438e24af554ad80b8/christmas_effects.js
 ```
 
 The theme exposes the `EPTheme` API; seasonal effects expose `EPChristmasEffects`. The theme URL retains its established cache-busting revision because its code is unchanged. The Christmas module is pinned to the exact approved Git commit so development on `christmas-effects-testing` cannot silently change production. When releasing a new seasonal module, update its pinned commit and bump the main userscript version.
 
-**Updating to 31.5:** Production users can update normally in Tampermonkey. If automatic updating is delayed, open the latest [raw `script.js`](https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js) and replace the installed script. If you previously installed the testing branch, replace it once with the production script to restore both update URLs to `main`. Both dependencies are loaded automatically.
+**Updating to 31.6:** Production users can update normally in Tampermonkey. If automatic updating is delayed, open the latest [raw `script.js`](https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js) and replace the installed script. If you previously installed the testing branch, replace it once with the production script to restore both update URLs to `main`. Both dependencies are loaded automatically.
 
 **Note:** `@run-at document-start` is preserved, but loading external `@require` dependencies may postpone first execution while the dependency downloads; the anti-flash bootstrap cannot be guaranteed on a cold first install.
 
@@ -124,10 +124,10 @@ The script includes auto-update headers pointing to the raw GitHub file:
 // @updateURL  https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
 // @downloadURL  https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/script.js
 // @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/main/theme.js?release=20.4-theme-split-1
-// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/e279d31c077ff7e32b9c672ac200df08a431ae19/christmas_effects.js
+// @require      https://raw.githubusercontent.com/blankode/edays-percentages-overview/4eee1d7f9cfa3013c81d6c3438e24af554ad80b8/christmas_effects.js
 ```
 
-Tampermonkey detects version bumps such as **31.4 → 31.5** and can prompt you to update. Both update and download URLs must point to `main/script.js` for production. The unchanged theme keeps its existing cache key; the Christmas module uses an immutable commit URL that changes on a new seasonal release. To control how often Tampermonkey checks:
+Tampermonkey detects version bumps such as **31.5 → 31.6** and can prompt you to update. Both update and download URLs must point to `main/script.js` for production. The unchanged theme keeps its existing cache key; the Christmas module uses an immutable commit URL that changes on a new seasonal release. To control how often Tampermonkey checks:
 
 > **Tampermonkey Settings → Updates → Script Update Interval** → set to `Every 12 hours`
 
@@ -195,7 +195,7 @@ The dashboard re-renders automatically via a **MutationObserver** watching the t
 | Edge | ✅ |
 | Safari | ✅ (with Tampermonkey) |
 
-Legacy timesheet layout support is retained. Version 31.5 continues to recognize the new v3 day-card layout with stable IDs such as `timesheet-day-2026-10-26`, separate hour/minute inputs, activity selectors, daily totals and editable breaks. The v3 monthly summary is now parsed directly from eDays for **Time recorded, Absences, Public holidays, Rota, and signed Difference**. Only when the official totals are not rendered yet will Analyzer display provisional estimates derived from visible day cards. Browser-specific and complete live-site end-to-end behavior have not yet been re-tested.
+Legacy timesheet layout support is retained. Version 31.6 continues to recognize the new v3 day-card layout with stable IDs such as `timesheet-day-2026-10-26`, separate hour/minute inputs, activity selectors, daily totals and editable breaks. The v3 monthly summary is now parsed directly from eDays for **Time recorded, Absences, Public holidays, Rota, and signed Difference**. Only when the official totals are not rendered yet will Analyzer display provisional estimates derived from visible day cards. Browser-specific and complete live-site end-to-end behavior have not yet been re-tested.
 
 <br/>
 
@@ -203,6 +203,7 @@ Legacy timesheet layout support is retained. Version 31.5 continues to recognize
 
 | Version | Changes |
 |---|---|
+| **31.6** | **December 17 Vue 3 compatibility fix:** The native toolbar and scrollable Timesheet body are now separate siblings. Mount the Analyzer/Christmas wrapper before the month navigator inside the day-containing body, not inside the sticky toolbar. Use structural detection with CSS-module prefixes and a sibling fallback, match the horizontal edges of native day cards in expanded/minimized layouts, and update To today / To home from the actual scroll root and sticky-header clearance. Preserve legacy support, Christmas artwork, theme and all time calculations. Updated the pinned Christmas dependency for adaptive spacing. |
 | **31.5** | **Christmas release:** Promote the approved seasonal module with the responsive cabin, centered glittering greeting, animated multicolor lights, window snowfall, fireplace, five 3D-style clickable presents, modal focus fix and sticky-header isolation. Tree visible December 14–31 on expanded Time Tracking only; site-wide winter snowfall, light/dark mode and existing calculations preserved. Production update URLs restored to main, with the verified seasonal dependency pinned. |
 | **31.4** | Strengthened snowfall with larger/brighter flakes, icy outlines, fixed viewport overlay and a mobile flake cap. Extracted the seasonal module into `christmas_effects.js`. |
 | **31.3** | Added site-wide winter snowfall, persistent preference, reduced-motion and hidden-tab support. |
